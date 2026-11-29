@@ -1,6 +1,9 @@
 import pygame
-from constantes import cores, Tamanho, Fps, Velocidade, Margem, MAPA, SAIDA, PORTAIS, INICIO_HUB
-from classes import CriarPersonagemLabirinto
+from Constantes import cores, Tamanho, Fps, Velocidade, Margem, MAPA, SAIDA, PORTAIS, INICIO_HUB
+from Classes import CriarPersonagemLabirinto
+import os
+
+PASTA = os.path.dirname(os.path.abspath(__file__))  # pasta onde o main.py está
 
 
 pygame.init()
@@ -29,8 +32,7 @@ for nome, x, y, liberado in PORTAIS:
     portais.append((nome, area, liberado))
 
 lado = Tamanho - 2 * Margem
-personagem = CriarPersonagemLabirinto(cores["Vermelho"], lado, lado, 0, 0)
-
+personagem = CriarPersonagemLabirinto(os.path.join(PASTA, "imagens", "personagem.png"), lado, lado, 0, 0) #CRIAÇÃO DO PERSONAGEM
 
 def posicionar(casa):
     personagem.rect.topleft = (casa[0] * Tamanho + Margem, casa[1] * Tamanho + Margem)
