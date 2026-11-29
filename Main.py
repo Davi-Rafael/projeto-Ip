@@ -17,13 +17,15 @@ fonte_titulo = pygame.font.SysFont("arial", 80, bold=True)
 
 #labirinto
 paredes = []    #3 essa lista aqui vai servir pra guardar as paredes do labirinto
-inicio = (1, 1)
+armadilha = []
 for y, linha in enumerate(MAPA): ##### o enumerate vai me devolver qual linha e oq tem nessa linha
     for x, letra in enumerate(linha):##### mesma coisa só que agora pra coluna
         if letra == "#":#se o item da coluna  "letra" for igual a "#" ele entra no iff
             paredes.append(pygame.Rect(x * Tamanho, y* Tamanho, Tamanho, Tamanho)) ### e adiciona em paredes um retangulo no pixel, e o tamanho do retângulo
         elif letra == "P": ######### aqui o "P" serve pra indicar onde o personagem vai começar
             inicio = (x,y) #variável que seta o começo do personagem
+        elif letra == "J": 
+            armadilha.append(pygame.Rect(x * Tamanho, y * Tamanho, Tamanho, Tamanho))
 
 saida = pygame.Rect(SAIDA[0] * Tamanho, SAIDA[1] * Tamanho, Tamanho, Tamanho)
 portais = []
@@ -56,6 +58,7 @@ def mover(rect,dx,dy, obstaculos): #####função para mover
                 rect.bottom = p.top
             if dy < 0:
                 rect.top = p.bottom
+    
 
     rect.clamp_ip(tela.get_rect())  # não deixa sair da tela
 
@@ -98,7 +101,16 @@ while rodando:
         teclas = pygame.key.get_pressed() #####esse comando serve pra ver qual tecla esta sendo pressionada
         dx = ((teclas[pygame.K_RIGHT] or teclas[pygame.K_d]) - (teclas[pygame.K_LEFT] or teclas[pygame.K_a])) * Velocidade ## direção que ele vai andar vai * pela velocidade (Direção - outra direção pra caso ele apertar as duas, se anularem)
         dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s]) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade ## mesma coisa só que de cima pra baixo
+        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_RIGHT]:
+            dx = ((teclas[pygame.K_RIGHT] or teclas[pygame.K_d]) - (teclas[pygame.K_LEFT] or teclas[pygame.K_a])) * Velocidade * 2
+        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_LEFT]:
+            dx = ((teclas[pygame.K_RIGHT] or teclas[pygame.K_d]) - (teclas[pygame.K_LEFT] or teclas[pygame.K_a])) * Velocidade * 2
+        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_DOWN]:
+            dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s]) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade * 2
+        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_UP]:
+            dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s]) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade * 2
 
+            
         if estado == "hub":
             bloqueados = [area for nome, area, liberado in portais if not liberado]
             mover(personagem.rect, dx, dy, bloqueados)
@@ -108,6 +120,10 @@ while rodando:
                     posicionar(inicio)
         else:
             mover(personagem.rect, dx, dy, paredes) #chama a função de move
+            for a in armadilha:
+                if a.collidepoint(personagem.rect.center):
+                    posicionar(inicio)
+                    
             if saida.collidepoint(personagem.rect.center):
                 estado = "hub"
                 posicionar(INICIO_HUB)
@@ -129,6 +145,8 @@ while rodando:
         else:
             for parede in paredes:
                 pygame.draw.rect(tela, cores["Azul Claro"], parede) ###pinta as "paredes de azul claro"
+            for a in armadilha:
+                pygame.draw.rect(tela,cores["Amarelo"], a)
             pygame.draw.rect(tela, cores["Verde"], saida)
         personagem.DesenharNaTela(tela) #desenhar o personagem na tela usando o método DesenharNaTela da função CriarPersonagemDoLabirinto
 
