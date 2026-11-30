@@ -1,5 +1,5 @@
 # Ambientes virtuais
-Venv/
+venv/
 .venv/
 
 # Cache
