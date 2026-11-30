@@ -12,3 +12,21 @@ class CriarPersonagemLabirinto():
 
 
 # Classe para criar o retângulo / personagem que vai andar pelo labirinto
+
+
+class Coletavel:
+    def __init__(self, nome, fase, coluna, linha, tamanho_do_mapa):
+        self.nome = nome
+        self.fase = fase
+        self.coletado = False
+
+        #Posição do coletavel
+        x = coluna * tamanho_do_mapa
+        y = linha * tamanho_do_mapa
+
+        #É o retangulo de colisão dele
+        self.rect = pygame.Rect(x + 10, y + 10, 20, 20)
+
+    def DesenharNaTela(self, tela, cor):
+        if not self.coletado:
+            pygame.draw.rect(tela, cor, self.rect)

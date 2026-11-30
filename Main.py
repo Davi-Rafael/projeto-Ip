@@ -1,6 +1,6 @@
 import pygame
 from Constantes import cores, Tamanho, Fps, Velocidade, Margem, MAPA, SAIDA, PORTAIS, INICIO_HUB
-from Classes import CriarPersonagemLabirinto
+from Classes import CriarPersonagemLabirinto, Coletavel
 import os
 
 PASTA = os.path.dirname(os.path.abspath(__file__))  # pasta onde o main.py está
@@ -13,7 +13,7 @@ pygame.display.set_caption("TimeStreaks") #Bota o nome na janela do jogo
 relogio = pygame.time.Clock() #fps depois
 fonte = pygame.font.SysFont("arial", 28, bold=True)
 fonte_titulo = pygame.font.SysFont("arial", 80, bold=True)
-
+fonte_inventario = pygame.font.SysFont("arial", 20, bold=True)
 
 #labirinto
 paredes = []    #3 essa lista aqui vai servir pra guardar as paredes do labirinto
@@ -36,9 +36,18 @@ for nome, x, y, liberado in PORTAIS:
 lado = Tamanho - 2 * Margem
 personagem = CriarPersonagemLabirinto(os.path.join(PASTA, "imagens", "personagem.png"), lado, lado, 0, 0) #CRIAÇÃO DO PERSONAGEM
 
+coletaveis = {
+    "Coletavel_1": Coletavel("depois define", "labirinto", 7, 1, Tamanho),
+    "Coletavel_2": Coletavel("depois define 2", "outra fase", 7, 7, Tamanho),#Ainda temos que definir quais são e onde vão ficar
+    "Coletavel_3": Coletavel("depois define 3", "outra fase", 7, 7, Tamanho)#Ainda temos que definir quais são e onde vão ficar
+}
+
+total_coletaveis = len(coletaveis)
+coletaveis_pegos = 0
+inventario = []
+
 def posicionar(casa):
     personagem.rect.topleft = (casa[0] * Tamanho + Margem, casa[1] * Tamanho + Margem)
-
 
 
 def mover(rect,dx,dy, obstaculos): #####função para mover
@@ -120,6 +129,14 @@ while rodando:
                     posicionar(inicio)
         else:
             mover(personagem.rect, dx, dy, paredes) #chama a função de move
+            for coletavel in coletaveis.values():
+                if coletavel.fase == estado:#Vai ver se o coletavel é da fase que ele está
+                    if not coletavel.coletado:# verifica se não foi coletado
+                        if personagem.rect.colliderect(coletavel.rect):
+                            coletavel.coletado = True #some do mapa
+                            inventario.append(coletavel)
+                            coletaveis_pegos += 1
+
             for a in armadilha:
                 if a.collidepoint(personagem.rect.center):
                     posicionar(inicio)
@@ -142,11 +159,16 @@ while rodando:
                 cor = cores["Dourado"] if liberado else cores["Cinza"]
                 pygame.draw.rect(tela, cor, area)
                 escrever(nome, fonte, cor, (area.centerx, area.top - 25))
+                escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
         else:
             for parede in paredes:
                 pygame.draw.rect(tela, cores["Azul Claro"], parede) ###pinta as "paredes de azul claro"
             for a in armadilha:
                 pygame.draw.rect(tela,cores["Amarelo"], a)
+            for coletavel in coletaveis.values():# Desenha o coletavel só da fase do labirinto por enquanto, só como teste mesmo
+                if coletavel.fase == estado:
+                    coletavel.DesenharNaTela(tela, cores["Amarelo"])
+            escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
             pygame.draw.rect(tela, cores["Verde"], saida)
         personagem.DesenharNaTela(tela) #desenhar o personagem na tela usando o método DesenharNaTela da função CriarPersonagemDoLabirinto
 
