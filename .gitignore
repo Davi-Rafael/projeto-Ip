@@ -1,0 +1,6 @@
+# Ambientes virtuais
+Venv/
+.venv/
+
+# Cache
+__pycache__/

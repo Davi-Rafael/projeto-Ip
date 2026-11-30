@@ -101,14 +101,14 @@ while rodando:
         teclas = pygame.key.get_pressed() #####esse comando serve pra ver qual tecla esta sendo pressionada
         dx = ((teclas[pygame.K_RIGHT] or teclas[pygame.K_d]) - (teclas[pygame.K_LEFT] or teclas[pygame.K_a])) * Velocidade ## direção que ele vai andar vai * pela velocidade (Direção - outra direção pra caso ele apertar as duas, se anularem)
         dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s]) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade ## mesma coisa só que de cima pra baixo
-        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_RIGHT]:
+        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_RIGHT] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_d]:
             dx = ((teclas[pygame.K_RIGHT] or teclas[pygame.K_d]) - (teclas[pygame.K_LEFT] or teclas[pygame.K_a])) * Velocidade * 2
-        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_LEFT]:
+        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_LEFT] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_a]:
             dx = ((teclas[pygame.K_RIGHT] or teclas[pygame.K_d]) - (teclas[pygame.K_LEFT] or teclas[pygame.K_a])) * Velocidade * 2
-        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_DOWN]:
+        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_DOWN] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_s]:
             dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s]) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade * 2
-        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_UP]:
-            dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s]) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade * 2
+        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_UP] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_w]:
+            dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s] ) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade * 2
 
             
         if estado == "hub":
