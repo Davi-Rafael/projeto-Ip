@@ -4,3 +4,4 @@ Venv/
 
 # Cache
 __pycache__/
+*.py[cod]
