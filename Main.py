@@ -2,6 +2,7 @@ import pygame
 from Constantes import cores, Tamanho, Fps, Velocidade, Margem, MAPA, SAIDA, PORTAIS, INICIO_HUB
 from Classes import CriarPersonagemLabirinto, Coletavel
 import os
+import random
 
 PASTA = os.path.dirname(os.path.abspath(__file__))  # pasta onde o main.py está
 
@@ -71,12 +72,19 @@ def mover(rect,dx,dy, obstaculos): #####função para mover
 
     rect.clamp_ip(tela.get_rect())  # não deixa sair da tela
 
-
 def escrever(texto, fonte_usada, cor, centro):
     imagem = fonte_usada.render(texto, True, cor)
     tela.blit(imagem, imagem.get_rect(center=centro))
 
+def carregar(nome):
+    img = pygame.image.load(os.path.join(PASTA, "imagens", nome)).convert_alpha()
+    return pygame.transform.scale(img, (Tamanho, Tamanho))
 
+img_parede = carregar("parede1.png")
+img_chaos = [carregar("chao1.png"), carregar("chao2.png"), carregar("chao3.png")]
+img_espinhos = carregar("espinhos.png")
+img_porta = carregar("porta.png")
+img_tocha = carregar("tocha1.png")
 #principal
 OPCOES = ["Jogar", "Sair"]
 opcao = 0
@@ -159,17 +167,35 @@ while rodando:
                 cor = cores["Dourado"] if liberado else cores["Cinza"]
                 pygame.draw.rect(tela, cor, area)
                 escrever(nome, fonte, cor, (area.centerx, area.top - 25))
-                escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
+            escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
+
         else:
-            for parede in paredes:
-                pygame.draw.rect(tela, cores["Azul Claro"], parede) ###pinta as "paredes de azul claro"
-            for a in armadilha:
-                pygame.draw.rect(tela,cores["Amarelo"], a)
+            rnd = random.Random(42) 
+
+            for y, linha in enumerate(MAPA):
+                for x, letra in enumerate(linha): 
+
+                    posica = (x * Tamanho, y * Tamanho) # posição em pixels dessa casa
+
+                    if letra == "#":
+                        tela.blit(img_parede, posica) # desenha uma das 3 imagens de parede (pedregulho)
+
+                        livre_embaixo = y + 1 < len(MAPA) and x < len(MAPA[y + 1]) and MAPA[y + 1][x] != "#" # vê se tem chão embaixo dessa parede
+                        
+                        if livre_embaixo and rnd.random() < 0.10: ### 10% de chance de ter tocha
+                            tela.blit(img_tocha, posica)
+
+                    elif letra == "J":
+                        tela.blit(img_espinhos, posica) # espinhos no lugar do bloco amarelo
+                    else:
+                        tela.blit(rnd.choice(img_chaos), posica) # chão medieval no lugar do preto
+
+            tela.blit(img_porta, saida.topleft) ### porta de madeira na saída
+
             for coletavel in coletaveis.values():# Desenha o coletavel só da fase do labirinto por enquanto, só como teste mesmo
                 if coletavel.fase == estado:
                     coletavel.DesenharNaTela(tela, cores["Amarelo"])
             escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
-            pygame.draw.rect(tela, cores["Verde"], saida)
         personagem.DesenharNaTela(tela) #desenhar o personagem na tela usando o método DesenharNaTela da função CriarPersonagemDoLabirinto
 
     pygame.display.flip()
