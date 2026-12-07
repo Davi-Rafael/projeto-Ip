@@ -1,6 +1,7 @@
 import pygame
 from Constantes import cores, Tamanho, Fps, Velocidade, Margem, MAPA, SAIDA, PORTAIS, INICIO_HUB
 from Classes import CriarPersonagemLabirinto, Coletavel
+from castelo import Castelo
 import os
 import random
 
@@ -17,7 +18,7 @@ fonte_titulo = pygame.font.SysFont("arial", 80, bold=True)
 fonte_inventario = pygame.font.SysFont("arial", 20, bold=True)
 
 #labirinto
-paredes = []    #3 essa lista aqui vai servir pra guardar as paredes do labirinto
+paredes = [] 
 armadilha = []
 for y, linha in enumerate(MAPA): ##### o enumerate vai me devolver qual linha e oq tem nessa linha
     for x, letra in enumerate(linha):##### mesma coisa só que agora pra coluna
@@ -30,28 +31,45 @@ for y, linha in enumerate(MAPA): ##### o enumerate vai me devolver qual linha e 
 
 saida = pygame.Rect(SAIDA[0] * Tamanho, SAIDA[1] * Tamanho, Tamanho, Tamanho)
 portais = []
-for nome, x, y, liberado in PORTAIS:
+for nome, x, y, liberado, destino in PORTAIS:
     area = pygame.Rect(x * Tamanho, y * Tamanho, Tamanho, Tamanho)
-    portais.append((nome, area, liberado))
+    portais.append((nome, area, liberado, destino))
 
 lado = Tamanho - 2 * Margem
 personagem = CriarPersonagemLabirinto(os.path.join(PASTA, "imagens", "personagem.png"), lado, lado, 0, 0) #CRIAÇÃO DO PERSONAGEM
+castelo = Castelo(LARGURA, ALTURA)  # fase 1 (castelo); precisa vir depois do set_mode
 
 coletaveis = {
-    "Coletavel_1": Coletavel("depois define", "labirinto", 7, 1, Tamanho),
-    "Coletavel_2": Coletavel("depois define 2", "outra fase", 7, 7, Tamanho),#Ainda temos que definir quais são e onde vão ficar
+    "Coletavel_1": Coletavel("Chave", "castelo", 3, 15, Tamanho),
+    "Coletavel_2": Coletavel("Botas", "labirinto", 20, 8, Tamanho),
     "Coletavel_3": Coletavel("depois define 3", "outra fase", 7, 7, Tamanho)#Ainda temos que definir quais são e onde vão ficar
 }
 
 total_coletaveis = len(coletaveis)
 coletaveis_pegos = 0
 inventario = []
+MensagemAoColetarItemLabirinto = ""
+MensagemTempo = 0
+
+MENSAGENS = {
+    "Chave": "Você pegou a chave do castelo!",
+    "Botas": "Parabéns você pegou um item que te permite correr usando a tecla SHIFT",
+}
+
+def coletar(coletavel):
+    # tudo o que acontece ao pegar um coletável, em qualquer fase
+    global coletaveis_pegos, MensagemAoColetarItemLabirinto, MensagemTempo
+    coletavel.coletado = True #some do mapa
+    inventario.append(coletavel)
+    coletaveis_pegos += 1
+    MensagemAoColetarItemLabirinto = MENSAGENS.get(coletavel.nome)
+    MensagemTempo = pygame.time.get_ticks() + 3000
 
 def posicionar(casa):
     personagem.rect.topleft = (casa[0] * Tamanho + Margem, casa[1] * Tamanho + Margem)
 
 
-def mover(rect,dx,dy, obstaculos): #####função para mover
+def mover(rect,dx,dy, obstaculos, limite=None): #####função para mover (limite: área onde o retângulo pode ficar)
     rect.x += dx   ####quando o retângulo andar o X vai ser = a dx
     for p in obstaculos: #####laço para rodar tudo que tiver na lista paredes
         if rect.colliderect(p): ###serve pra ver se dois retângulos estão colidindo
@@ -70,7 +88,7 @@ def mover(rect,dx,dy, obstaculos): #####função para mover
                 rect.top = p.bottom
     
 
-    rect.clamp_ip(tela.get_rect())  # não deixa sair da tela
+    rect.clamp_ip(limite if limite else tela.get_rect())  # não deixa sair da tela (ou do mundo, no castelo)
 
 def escrever(texto, fonte_usada, cor, centro):
     imagem = fonte_usada.render(texto, True, cor)
@@ -106,8 +124,10 @@ while rodando:
                         posicionar(INICIO_HUB)
                     else:
                         rodando = False #ACABA O LOOP PRINCIPAL
+            elif estado == "castelo" and evento.key in (pygame.K_e, pygame.K_RETURN):
+                castelo.interagir(personagem)  # conversar / usar objeto / avançar diálogo
             elif evento.key == pygame.K_ESCAPE:
-                if estado == "labirinto":
+                if estado in ("labirinto", "castelo"):
                     estado = "hub"
                     posicionar(INICIO_HUB)
                 else:
@@ -118,32 +138,48 @@ while rodando:
         teclas = pygame.key.get_pressed() #####esse comando serve pra ver qual tecla esta sendo pressionada
         dx = ((teclas[pygame.K_RIGHT] or teclas[pygame.K_d]) - (teclas[pygame.K_LEFT] or teclas[pygame.K_a])) * Velocidade ## direção que ele vai andar vai * pela velocidade (Direção - outra direção pra caso ele apertar as duas, se anularem)
         dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s]) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade ## mesma coisa só que de cima pra baixo
-        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_RIGHT] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_d]:
-            dx = ((teclas[pygame.K_RIGHT] or teclas[pygame.K_d]) - (teclas[pygame.K_LEFT] or teclas[pygame.K_a])) * Velocidade * 2
-        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_LEFT] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_a]:
-            dx = ((teclas[pygame.K_RIGHT] or teclas[pygame.K_d]) - (teclas[pygame.K_LEFT] or teclas[pygame.K_a])) * Velocidade * 2
-        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_DOWN] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_s]:
-            dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s]) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade * 2
-        if teclas[pygame.K_LSHIFT] and teclas[pygame.K_UP] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_w]:
-            dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s] ) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade * 2
+
+        TaPodendoCorrer = coletaveis["Coletavel_2"].coletado
+
+        if TaPodendoCorrer:
+        
+            if teclas[pygame.K_LSHIFT] and teclas[pygame.K_RIGHT] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_d]:
+                dx = ((teclas[pygame.K_RIGHT] or teclas[pygame.K_d]) - (teclas[pygame.K_LEFT] or teclas[pygame.K_a])) * Velocidade * 2
+            if teclas[pygame.K_LSHIFT] and teclas[pygame.K_LEFT] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_a]:
+                dx = ((teclas[pygame.K_RIGHT] or teclas[pygame.K_d]) - (teclas[pygame.K_LEFT] or teclas[pygame.K_a])) * Velocidade * 2
+            if teclas[pygame.K_LSHIFT] and teclas[pygame.K_DOWN] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_s]:
+                dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s]) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade * 2
+            if teclas[pygame.K_LSHIFT] and teclas[pygame.K_UP] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_w]:
+                dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s] ) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade * 2
 
             
         if estado == "hub":
-            bloqueados = [area for nome, area, liberado in portais if not liberado]
+            bloqueados = [area for nome, area, liberado, destino in portais if not liberado]
             mover(personagem.rect, dx, dy, bloqueados)
-            for nome, area, liberado in portais:
+            for nome, area, liberado, destino in portais:
                 if liberado and area.collidepoint(personagem.rect.center):
-                    estado = "labirinto"
-                    posicionar(inicio)
-        else:
+                    estado = destino
+                    if estado == "castelo":
+                        castelo.entrar(personagem)
+                    else:
+                        posicionar(inicio)
+                    break
+        elif estado == "castelo":
+            castelo.atualizar(personagem, mover, dx, dy)
+            if castelo.tem_chave and not coletaveis["Coletavel_1"].coletado:
+                coletar(coletaveis["Coletavel_1"])  # a chave conta como coletável 1
+            if castelo.concluido:  # saiu pela porta: volta ao hub e libera a fase 2
+                castelo.concluido = False
+                estado = "hub"
+                posicionar(INICIO_HUB)
+                portais = [(n, a, True if d == "labirinto" else l, d) for n, a, l, d in portais]
+        elif estado == "labirinto":
             mover(personagem.rect, dx, dy, paredes) #chama a função de move
             for coletavel in coletaveis.values():
                 if coletavel.fase == estado:#Vai ver se o coletavel é da fase que ele está
                     if not coletavel.coletado:# verifica se não foi coletado
                         if personagem.rect.colliderect(coletavel.rect):
-                            coletavel.coletado = True #some do mapa
-                            inventario.append(coletavel)
-                            coletaveis_pegos += 1
+                            coletar(coletavel)
 
             for a in armadilha:
                 if a.collidepoint(personagem.rect.center):
@@ -163,13 +199,13 @@ while rodando:
             escrever(texto, fonte, cor, (LARGURA // 2, 320 + i * 60))
     else:
         if estado == "hub":
-            for nome, area, liberado in portais:
+            for nome, area, liberado, destino in portais:
                 cor = cores["Dourado"] if liberado else cores["Cinza"]
                 pygame.draw.rect(tela, cor, area)
                 escrever(nome, fonte, cor, (area.centerx, area.top - 25))
             escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
 
-        else:
+        elif estado == "labirinto":
             rnd = random.Random(42) 
 
             for y, linha in enumerate(MAPA):
@@ -196,8 +232,13 @@ while rodando:
                 if coletavel.fase == estado:
                     coletavel.DesenharNaTela(tela, cores["Amarelo"])
             escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
-        personagem.DesenharNaTela(tela) #desenhar o personagem na tela usando o método DesenharNaTela da função CriarPersonagemDoLabirinto
-
+        elif estado == "castelo":
+            castelo.desenhar(tela, personagem)  # o castelo desenha o jogador com a câmera
+            escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25)) # coletáveis no castelo
+        if estado != "castelo":
+            personagem.DesenharNaTela(tela) #desenhar o personagem na tela usando o método DesenharNaTela da função CriarPersonagemDoLabirinto
+    if pygame.time.get_ticks() < MensagemTempo:
+        escrever(MensagemAoColetarItemLabirinto, fonte_inventario, cores["Amarelo"], (LARGURA // 2, ALTURA - 40))
     pygame.display.flip()
     relogio.tick(Fps) #seta o fps do game 
 pygame.quit() #### quando acabar o while, ele fecha o pygame
