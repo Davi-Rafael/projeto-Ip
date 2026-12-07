@@ -1,6 +1,7 @@
 import pygame
 from Constantes import cores, Tamanho, Fps, Velocidade, Margem, MAPA, SAIDA, PORTAIS, INICIO_HUB
 from Classes import CriarPersonagemLabirinto, Coletavel
+from castelo import Castelo
 import os
 import random
 
@@ -30,12 +31,13 @@ for y, linha in enumerate(MAPA): ##### o enumerate vai me devolver qual linha e 
 
 saida = pygame.Rect(SAIDA[0] * Tamanho, SAIDA[1] * Tamanho, Tamanho, Tamanho)
 portais = []
-for nome, x, y, liberado in PORTAIS:
+for nome, x, y, liberado, destino in PORTAIS:
     area = pygame.Rect(x * Tamanho, y * Tamanho, Tamanho, Tamanho)
-    portais.append((nome, area, liberado))
+    portais.append((nome, area, liberado, destino))
 
 lado = Tamanho - 2 * Margem
 personagem = CriarPersonagemLabirinto(os.path.join(PASTA, "imagens", "personagem.png"), lado, lado, 0, 0) #CRIAÇÃO DO PERSONAGEM
+castelo = Castelo(LARGURA, ALTURA)  # fase 1 (castelo); precisa vir depois do set_mode
 
 coletaveis = {
     "Coletavel_1": Coletavel("depois define", "labirinto", 7, 1, Tamanho),
@@ -51,7 +53,7 @@ def posicionar(casa):
     personagem.rect.topleft = (casa[0] * Tamanho + Margem, casa[1] * Tamanho + Margem)
 
 
-def mover(rect,dx,dy, obstaculos): #####função para mover
+def mover(rect,dx,dy, obstaculos, limite=None): #####função para mover (limite: área onde o retângulo pode ficar)
     rect.x += dx   ####quando o retângulo andar o X vai ser = a dx
     for p in obstaculos: #####laço para rodar tudo que tiver na lista paredes
         if rect.colliderect(p): ###serve pra ver se dois retângulos estão colidindo
@@ -70,7 +72,7 @@ def mover(rect,dx,dy, obstaculos): #####função para mover
                 rect.top = p.bottom
     
 
-    rect.clamp_ip(tela.get_rect())  # não deixa sair da tela
+    rect.clamp_ip(limite if limite else tela.get_rect())  # não deixa sair da tela (ou do mundo, no castelo)
 
 def escrever(texto, fonte_usada, cor, centro):
     imagem = fonte_usada.render(texto, True, cor)
@@ -106,8 +108,10 @@ while rodando:
                         posicionar(INICIO_HUB)
                     else:
                         rodando = False #ACABA O LOOP PRINCIPAL
+            elif estado == "castelo" and evento.key in (pygame.K_e, pygame.K_RETURN):
+                castelo.interagir(personagem)  # conversar / usar objeto / avançar diálogo
             elif evento.key == pygame.K_ESCAPE:
-                if estado == "labirinto":
+                if estado in ("labirinto", "castelo"):
                     estado = "hub"
                     posicionar(INICIO_HUB)
                 else:
@@ -129,13 +133,24 @@ while rodando:
 
             
         if estado == "hub":
-            bloqueados = [area for nome, area, liberado in portais if not liberado]
+            bloqueados = [area for nome, area, liberado, destino in portais if not liberado]
             mover(personagem.rect, dx, dy, bloqueados)
-            for nome, area, liberado in portais:
+            for nome, area, liberado, destino in portais:
                 if liberado and area.collidepoint(personagem.rect.center):
-                    estado = "labirinto"
-                    posicionar(inicio)
-        else:
+                    estado = destino
+                    if estado == "castelo":
+                        castelo.entrar(personagem)
+                    else:
+                        posicionar(inicio)
+                    break
+        elif estado == "castelo":
+            castelo.atualizar(personagem, mover, dx, dy)
+            if castelo.concluido:  # saiu pela porta: volta ao hub e libera a fase 2
+                castelo.concluido = False
+                estado = "hub"
+                posicionar(INICIO_HUB)
+                portais = [(n, a, True if d == "labirinto" else l, d) for n, a, l, d in portais]
+        elif estado == "labirinto":
             mover(personagem.rect, dx, dy, paredes) #chama a função de move
             for coletavel in coletaveis.values():
                 if coletavel.fase == estado:#Vai ver se o coletavel é da fase que ele está
@@ -163,13 +178,13 @@ while rodando:
             escrever(texto, fonte, cor, (LARGURA // 2, 320 + i * 60))
     else:
         if estado == "hub":
-            for nome, area, liberado in portais:
+            for nome, area, liberado, destino in portais:
                 cor = cores["Dourado"] if liberado else cores["Cinza"]
                 pygame.draw.rect(tela, cor, area)
                 escrever(nome, fonte, cor, (area.centerx, area.top - 25))
             escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
 
-        else:
+        elif estado == "labirinto":
             rnd = random.Random(42) 
 
             for y, linha in enumerate(MAPA):
@@ -196,7 +211,10 @@ while rodando:
                 if coletavel.fase == estado:
                     coletavel.DesenharNaTela(tela, cores["Amarelo"])
             escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
-        personagem.DesenharNaTela(tela) #desenhar o personagem na tela usando o método DesenharNaTela da função CriarPersonagemDoLabirinto
+        elif estado == "castelo":
+            castelo.desenhar(tela, personagem)  # o castelo desenha o jogador com a câmera
+        if estado != "castelo":
+            personagem.DesenharNaTela(tela) #desenhar o personagem na tela usando o método DesenharNaTela da função CriarPersonagemDoLabirinto
 
     pygame.display.flip()
     relogio.tick(Fps) #seta o fps do game 
