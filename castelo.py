@@ -7,12 +7,12 @@ PASTA = os.path.dirname(os.path.abspath(__file__))  # pasta onde o castelo.py es
 
 SENHA = "Vossa majestade Kamiselina em sua glória!"
 
-# salas escondidas: (coluna inicial, coluna final, linha inicial, linha final)
+# salas escondidas
 SALA_QUARTO = (3, 8, 11, 15)
 SALA_COZINHA = (45, 49, 20, 24)
 SALA_JARDIM = (22, 32, 1, 4)
 
-# cama do rei: canto superior esquerdo em casas (coluna, linha); ocupa 2x2 casas, no meio do quarto
+# cama do rei
 CAMA = (5, 11)
 
 NOMES_IMAGENS = [
@@ -21,22 +21,19 @@ NOMES_IMAGENS = [
     "trono", "gaveta", "pilar", "chave", "guarda", "papel",
 ]
 
-
+# função que carrega individualmente
 def carregar(nome, casas_largura=1, casas_altura=1):
-    # casas_largura/casas_altura: quantas casas o sprite ocupa (a cama ocupa 2x2)
     img = pygame.image.load(os.path.join(PASTA, "imagens", "castelo", nome)).convert_alpha()
     return pygame.transform.scale(img, (Tamanho * casas_largura, Tamanho * casas_altura))
 
-
+# função para carregar todos os sprites do castelo
 def carregar_castelo():
-    # devolve um dicionário {nome sem .png: imagem}, assim as imagens não somem quando a função acaba
     imagens = {nome: carregar(nome + ".png") for nome in NOMES_IMAGENS}
     imagens["cama"] = carregar("cama.png", 2, 2)
     return imagens
 
-
+# o pygame não quebra linha sozinho
 def quebrar_texto(texto, fonte, largura):
-    # o pygame não quebra linha sozinho: junta palavra por palavra até estourar a largura
     linhas, atual = [], ""
     for palavra in texto.split():
         teste = (atual + " " + palavra).strip()
@@ -72,10 +69,10 @@ class Castelo:
         self.mundo = pygame.Rect(0, 0, len(MAPA_CASTELO[0]) * Tamanho, len(MAPA_CASTELO) * Tamanho)
         self.superficie = pygame.Surface((self.mundo.w, self.mundo.h)).convert()
 
-        # lê o mapa: tiles sólidos, portas, objetos de interação e o ponto inicial
-        self.solidos = {}   # (coluna, linha) -> Rect  (paredes e objetos fixos)
-        self.objetos = {}   # letra -> Rect  (o que dá para usar com a tecla E)
-        self.portas = {}    # "Q" e "S" -> Rect  (sólidas só enquanto fechadas)
+        # lê o mapa
+        self.solidos = {} 
+        self.objetos = {}   
+        self.portas = {}    
         self.inicio = (1, 1)
         for lin, texto in enumerate(MAPA_CASTELO):
             for col, letra in enumerate(texto):
@@ -94,7 +91,7 @@ class Castelo:
                 elif letra == "P":
                     self.inicio = (col, lin)
 
-        # a cama bloqueia as 4 casas que ocupa
+        # a cama
         for dc in range(2):
             for dl in range(2):
                 self.solidos[(CAMA[0] + dc, CAMA[1] + dl)] = pygame.Rect(
@@ -103,7 +100,7 @@ class Castelo:
         self.guardas = {nome: Guarda(nome, col, lin) for nome, col, lin in NPCS_CASTELO}
         self.rect_papel = pygame.Rect(PAPEL_SENHA[0] * Tamanho + 10, PAPEL_SENHA[1] * Tamanho + 10, 20, 20)
 
-        # progresso da fase (cada passo liga o próximo)
+        # progresso da fase
         self.papel_caiu = False
         self.sabe_senha = False
         self.quarto_aberto = False
@@ -119,7 +116,7 @@ class Castelo:
 
         self.renderizar()
 
-    # ------------------------------------------------------------------ mapa
+    # mapa
     def _piso(self, col, lin, rnd):
         c0, c1, l0, l1 = SALA_JARDIM
         if c0 <= col <= c1 and l0 <= lin <= l1:
@@ -135,8 +132,8 @@ class Castelo:
         pygame.draw.rect(self.superficie, (0, 0, 0), area)
 
     def renderizar(self):
-        # desenha o mundo inteiro numa Surface (chamar de novo só quando uma flag mudar)
-        rnd = random.Random(42)  # semente fixa: o chão sai igual toda vez
+        # desenha o mundo inteiro numa Surface
+        rnd = random.Random(42)  # semente fixa o chão sai igual toda vez
         for lin, texto in enumerate(MAPA_CASTELO):
             for col, letra in enumerate(texto):
                 pos = (col * Tamanho, lin * Tamanho)
@@ -164,15 +161,14 @@ class Castelo:
         if not self.quarto_aberto:
             self._cobrir(SALA_QUARTO)
 
-    # ------------------------------------------------------------- entrada
+    # entrada
     def entrar(self, personagem):
         personagem.rect.topleft = (self.inicio[0] * Tamanho + Margem, self.inicio[1] * Tamanho + Margem)
         self.concluido = False
         self.dialogo = []
 
-    # ---------------------------------------------------------- colisões
+    # colisões
     def obstaculos(self, rect):
-        # só os sólidos perto do jogador (7x7 casas), em vez do mapa inteiro
         col0, lin0 = rect.centerx // Tamanho, rect.centery // Tamanho
         lista = []
         for lin in range(lin0 - 3, lin0 + 4):
@@ -187,7 +183,7 @@ class Castelo:
         lista.extend(g.rect for g in self.guardas.values())
         return lista
 
-    # ------------------------------------------------------------- lógica
+    # lógica
     def atualizar(self, personagem, mover, dx, dy):
         if self.dialogo:
             return  # jogador parado enquanto fala
@@ -225,12 +221,14 @@ class Castelo:
             self.usar_trono()
         elif alvo == "g":
             self.usar_gaveta()
-        elif alvo == "S":
+        elif alvo == "S" and not self.saida_aberta:
             self.falar([("", "A porta de saída está trancada.")])
+        elif alvo == "S" and self.saida_aberta:
+            self.falar([("", "A porta está aberta.")])
         elif alvo == "H":
             self.falar([("Placa", "Hortus Conclusus: o jardim murado do rei.")])
 
-    # ------------------------------------------------------------ diálogo
+    # diálogo
     def falar(self, falas, ao_terminar=None):
         self.dialogo = falas
         self.dialogo_i = 0
@@ -294,7 +292,7 @@ class Castelo:
         else:
             self.falar([("", "Um trono imponente, com uma fenda dourada no encosto.")])
 
-    # ----------------------------------------------- consequências (callbacks)
+    # consequências
     def soltar_papel(self):
         self.papel_caiu = True
 
@@ -318,7 +316,7 @@ class Castelo:
         self.saida_aberta = True
         self.renderizar()
 
-    # ------------------------------------------------------------ desenho
+    # desenho
     def camera(self, personagem):
         x = personagem.rect.centerx - self.janela.w // 2
         y = personagem.rect.centery - self.janela.h // 2
@@ -336,7 +334,6 @@ class Castelo:
             tela.blit(self.imgs["guarda"], (g.coluna * Tamanho - cx, g.linha * Tamanho - cy))
         tela.blit(personagem.imagem, (personagem.rect.x - cx, personagem.rect.y - cy))
 
-        # HUD (fixo na tela, sem câmera)
         if self.tem_chave:
             tela.blit(self.imgs["chave"], (self.janela.w - 60, 10))
         if self.dialogo:

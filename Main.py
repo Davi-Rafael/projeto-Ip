@@ -18,7 +18,7 @@ fonte_titulo = pygame.font.SysFont("arial", 80, bold=True)
 fonte_inventario = pygame.font.SysFont("arial", 20, bold=True)
 
 #labirinto
-paredes = []    #3 essa lista aqui vai servir pra guardar as paredes do labirinto
+paredes = [] 
 armadilha = []
 for y, linha in enumerate(MAPA): ##### o enumerate vai me devolver qual linha e oq tem nessa linha
     for x, letra in enumerate(linha):##### mesma coisa só que agora pra coluna
