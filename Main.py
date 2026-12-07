@@ -40,8 +40,8 @@ personagem = CriarPersonagemLabirinto(os.path.join(PASTA, "imagens", "personagem
 castelo = Castelo(LARGURA, ALTURA)  # fase 1 (castelo); precisa vir depois do set_mode
 
 coletaveis = {
-    "Coletavel_1": Coletavel("depois define", "labirinto", 20, 8, Tamanho),
-    "Coletavel_2": Coletavel("depois define 2", "outra fase", 7, 7, Tamanho),#Ainda temos que definir quais são e onde vão ficar
+    "Coletavel_1": Coletavel("Chave", "castelo", 3, 15, Tamanho),
+    "Coletavel_2": Coletavel("Botas", "labirinto", 20, 8, Tamanho),
     "Coletavel_3": Coletavel("depois define 3", "outra fase", 7, 7, Tamanho)#Ainda temos que definir quais são e onde vão ficar
 }
 
@@ -50,6 +50,20 @@ coletaveis_pegos = 0
 inventario = []
 MensagemAoColetarItemLabirinto = ""
 MensagemTempo = 0
+
+MENSAGENS = {
+    "Chave": "Você pegou a chave do castelo!",
+    "Botas": "Parabéns você pegou um item que te permite correr usando a tecla SHIFT",
+}
+
+def coletar(coletavel):
+    # tudo o que acontece ao pegar um coletável, em qualquer fase
+    global coletaveis_pegos, MensagemAoColetarItemLabirinto, MensagemTempo
+    coletavel.coletado = True #some do mapa
+    inventario.append(coletavel)
+    coletaveis_pegos += 1
+    MensagemAoColetarItemLabirinto = MENSAGENS.get(coletavel.nome)
+    MensagemTempo = pygame.time.get_ticks() + 3000
 
 def posicionar(casa):
     personagem.rect.topleft = (casa[0] * Tamanho + Margem, casa[1] * Tamanho + Margem)
@@ -125,7 +139,7 @@ while rodando:
         dx = ((teclas[pygame.K_RIGHT] or teclas[pygame.K_d]) - (teclas[pygame.K_LEFT] or teclas[pygame.K_a])) * Velocidade ## direção que ele vai andar vai * pela velocidade (Direção - outra direção pra caso ele apertar as duas, se anularem)
         dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s]) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade ## mesma coisa só que de cima pra baixo
 
-        TaPodendoCorrer = coletaveis["Coletavel_1"].coletado
+        TaPodendoCorrer = coletaveis["Coletavel_2"].coletado
 
         if TaPodendoCorrer:
         
@@ -152,6 +166,8 @@ while rodando:
                     break
         elif estado == "castelo":
             castelo.atualizar(personagem, mover, dx, dy)
+            if castelo.tem_chave and not coletaveis["Coletavel_1"].coletado:
+                coletar(coletaveis["Coletavel_1"])  # a chave conta como coletável 1
             if castelo.concluido:  # saiu pela porta: volta ao hub e libera a fase 2
                 castelo.concluido = False
                 estado = "hub"
@@ -163,11 +179,7 @@ while rodando:
                 if coletavel.fase == estado:#Vai ver se o coletavel é da fase que ele está
                     if not coletavel.coletado:# verifica se não foi coletado
                         if personagem.rect.colliderect(coletavel.rect):
-                            coletavel.coletado = True #some do mapa
-                            inventario.append(coletavel)
-                            coletaveis_pegos += 1
-                            MensagemAoColetarItemLabirinto = "Parabéns você pegou um item que te permite correr usando a tecla SHIFT"
-                            MensagemTempo = pygame.time.get_ticks() + 3000
+                            coletar(coletavel)
 
             for a in armadilha:
                 if a.collidepoint(personagem.rect.center):
@@ -222,6 +234,7 @@ while rodando:
             escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
         elif estado == "castelo":
             castelo.desenhar(tela, personagem)  # o castelo desenha o jogador com a câmera
+            escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25)) # coletáveis no castelo
         if estado != "castelo":
             personagem.DesenharNaTela(tela) #desenhar o personagem na tela usando o método DesenharNaTela da função CriarPersonagemDoLabirinto
     if pygame.time.get_ticks() < MensagemTempo:
