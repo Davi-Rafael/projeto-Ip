@@ -15,7 +15,7 @@ class CriarPersonagemLabirinto():
 
 
 class Coletavel:
-    def __init__(self, nome, fase, coluna, linha, tamanho_do_mapa):
+    def __init__(self, nome, fase, coluna, linha, tamanho_do_mapa, caminho_imagem=None):
         self.nome = nome
         self.fase = fase
         self.coletado = False
@@ -24,9 +24,20 @@ class Coletavel:
         x = coluna * tamanho_do_mapa
         y = linha * tamanho_do_mapa
 
+        # guarda o canto superior esquerdo da casa, é onde a imagem vai ser desenhada
+        self.pos = (x, y)
+
         #É o retangulo de colisão dele
         self.rect = pygame.Rect(x + 10, y + 10, 20, 20)
 
+        # começa sem imagem; se o main.py passar um arquivo, carrega abaixo
+        self.imagem = None
+        if caminho_imagem:
+            img = pygame.image.load(caminho_imagem).convert_alpha()  # convert_alpha mantém a transparência da bota
+            # ajusta a imagem ao tamanho de uma casa do mapa (40x40)
+            self.imagem = pygame.transform.scale(img, (tamanho_do_mapa, tamanho_do_mapa))
+
     def DesenharNaTela(self, tela, cor):
         if not self.coletado:
-            pygame.draw.rect(tela, cor, self.rect)
+            if self.imagem:
+                tela.blit(self.imagem, self.pos) # desenha a imagem na casa do coletável

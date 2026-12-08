@@ -41,7 +41,7 @@ castelo = Castelo(LARGURA, ALTURA)  # fase 1 (castelo); precisa vir depois do se
 
 coletaveis = {
     "Coletavel_1": Coletavel("Chave", "castelo", 3, 15, Tamanho),
-    "Coletavel_2": Coletavel("Botas", "labirinto", 20, 8, Tamanho),
+    "Coletavel_2": Coletavel("Botas", "labirinto", 20, 8, Tamanho, os.path.join(PASTA, "imagens", "bota.png")),
     "Coletavel_3": Coletavel("depois define 3", "outra fase", 7, 7, Tamanho)#Ainda temos que definir quais são e onde vão ficar
 }
 
