@@ -7,5 +7,14 @@
 - Isaque Gabriel Espindola Rocha <iger@cin.ufpe.br>
 - Erick Unkelbach <eus@cin.ufpe.br>
 
-## Descrição Geral(atual) do Projeto
-A ideia do projeto é ser um jogo retrô, no estilo Omori, que teria um total de 3 partes. Na parte inicial teríamos um mundo simples para que o jogador pergunte a npc's e encontre um objeto. Após o encontro do objeto, passa para a segunda fase, no qual será composta de um labirinto simples. Após ele, na fase final, terá uma mini boss fight, que será no estilo do Journey of the Prairie King no Stardew Valley, o personagem fica no centro de uma arena enquanto raios/monstros atacarão o jogador que terá que desviar para passar da fase e finalizar o jogo.
+## Descrição Geral do Projeto
+A ideia do projeto é ser um jogo estilo retrô 2D, que é composto de um total de 3 partes. É um jogo 2D. Ele foi feito utilizando, principalmente, a biblioteca do Pygame. Ele é contextualizado em uma ruptura temporal, onde você se encontra tendo que ajustar eventos através do tempo para corrigir as instabilidades temporais.
+
+## Imagens
+
+A ser completo
+
+## Bibliotecas usadas
+
+Pygame
+OpenCv
