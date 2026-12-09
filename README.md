@@ -1,4 +1,4 @@
-# Título em desenvolvimento
+# TimeStreaks
 
 ## Membros da equipe:
 - Leandro Henrique Peixoto da Silva Borba <lhpsb@cin.ufpe.br>
