@@ -1,6 +1,6 @@
 import pygame
 from Constantes import cores, Tamanho, Fps, Velocidade, Margem, MAPA, SAIDA, PORTAIS, INICIO_HUB
-from Classes import CriarPersonagemLabirinto, Coletavel
+from Classes import CriarPersonagemLabirinto, Coletavel, Inimigo
 from castelo import Castelo
 import os
 import random
@@ -37,6 +37,17 @@ for nome, x, y, liberado, destino in PORTAIS:
 
 lado = Tamanho - 2 * Margem
 personagem = CriarPersonagemLabirinto(os.path.join(PASTA, "imagens", "personagem.png"), lado, lado, 0, 0) #CRIAÇÃO DO PERSONAGEM
+
+meio_mapa = len(MAPA[0]) // 2
+#imagens dos guardas no labirinto (normal, alerta e perseguindo)
+imagem_guarda_normal = os.path.join(PASTA, "imagens", "guardas do labirinto", "guarda_normal.png")
+imagem_guarda_alerta = os.path.join(PASTA, "imagens", "guardas do labirinto", "guarda_alerta.png")
+imagem_guarda_perseguindo = os.path.join(PASTA, "imagens", "guardas do labirinto", "guarda_perseguindo.png")
+#Inimigos do labirinto
+inimigos = [Inimigo(10, 9, Tamanho, lado, lado, 1.0, "esquerda", imagem_guarda_normal, imagem_guarda_alerta, imagem_guarda_perseguindo, 5, 13),
+            Inimigo(28, 9, Tamanho, lado, lado, 1.0, "direita", imagem_guarda_normal, imagem_guarda_alerta, imagem_guarda_perseguindo, 27, 33),
+            Inimigo(27, 13, Tamanho, lado, lado, 1.0, "direita", imagem_guarda_normal, imagem_guarda_alerta, imagem_guarda_perseguindo, 23, 31)]
+
 castelo = Castelo(LARGURA, ALTURA)  # fase 1 (castelo); precisa vir depois do set_mode
 
 coletaveis = {
@@ -175,6 +186,10 @@ while rodando:
                 portais = [(n, a, True if d == "labirinto" else l, d) for n, a, l, d in portais]
         elif estado == "labirinto":
             mover(personagem.rect, dx, dy, paredes) #chama a função de move
+
+            for inimigo in inimigos:
+                    inimigo.atualizar(personagem, paredes, MAPA, meio_mapa, tela)
+
             for coletavel in coletaveis.values():
                 if coletavel.fase == estado:#Vai ver se o coletavel é da fase que ele está
                     if not coletavel.coletado:# verifica se não foi coletado
@@ -232,6 +247,10 @@ while rodando:
                 if coletavel.fase == estado:
                     coletavel.DesenharNaTela(tela, cores["Amarelo"])
             escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
+            
+            for inimigo in inimigos:
+                inimigo.DesenharNaTela(tela)
+
         elif estado == "castelo":
             castelo.desenhar(tela, personagem)  # o castelo desenha o jogador com a câmera
             escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25)) # coletáveis no castelo
