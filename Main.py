@@ -1,7 +1,12 @@
 import pygame
-from Constantes import cores, Tamanho, Fps, Velocidade, Margem, MAPA, SAIDA, PORTAIS, INICIO_HUB
+from Constantes import cores, Tamanho, Fps, Velocidade, Margem, MAPA, SAIDA, INICIO_HUB
+from extras import PORTAIS, GEMAS_POSICOES   # PORTAIS agora vem do extras.py (inclui o portal do Futuro)
 from Classes import CriarPersonagemLabirinto, Coletavel, Inimigo
-from castelo import Castelo
+from castelo import Castelo, SALA_QUARTO
+from gemas import Gema
+from hub import Hub
+from futuro import Futuro
+from segredos import SalaSecreta
 import os
 import random
 
@@ -49,6 +54,10 @@ inimigos = [Inimigo(10, 9, Tamanho, lado, lado, 1.0, "esquerda", imagem_guarda_n
             Inimigo(27, 13, Tamanho, lado, lado, 1.0, "direita", imagem_guarda_normal, imagem_guarda_alerta, imagem_guarda_perseguindo, 23, 31)]
 
 castelo = Castelo(LARGURA, ALTURA)  # fase 1 (castelo); precisa vir depois do set_mode
+hub = Hub(LARGURA, ALTURA)          # hub com paredes, pilares, portais animados e entradas secretas
+futuro = Futuro(LARGURA, ALTURA)    # fase bullet hell
+sala = None                         # sala secreta atual (criada ao entrar numa parede rachada)
+volta_hub = INICIO_HUB              # onde o jogador reaparece no hub ao sair de uma sala secreta
 
 coletaveis = {
     "Coletavel_1": Coletavel("Chave", "castelo", 3, 15, Tamanho),
@@ -61,6 +70,14 @@ coletaveis_pegos = 0
 inventario = []
 MensagemAoColetarItemLabirinto = ""
 MensagemTempo = 0
+
+# gemas opcionais: 3 em cada área (posições em extras.py)
+gemas = [Gema(fase, c, l, Tamanho) for fase, lista in GEMAS_POSICOES.items() for c, l in lista]
+total_gemas = len(gemas)
+gemas_pegas = 0
+salas_secretas = set()   # nomes das salas secretas encontradas (para a tela final)
+fendas_fechadas = []     # fases concluídas
+tempo_inicio = 0         # milissegundos em que apertou "Jogar" (para a tela final)
 
 MENSAGENS = {
     "Chave": "Você pegou a chave do castelo!",
@@ -75,6 +92,41 @@ def coletar(coletavel):
     coletaveis_pegos += 1
     MensagemAoColetarItemLabirinto = MENSAGENS.get(coletavel.nome)
     MensagemTempo = pygame.time.get_ticks() + 3000
+
+def coletar_gema(gema):
+    global gemas_pegas, MensagemAoColetarItemLabirinto, MensagemTempo
+    gema.coletado = True
+    gemas_pegas += 1
+    MensagemAoColetarItemLabirinto = f"Gema coletada! ({gemas_pegas}/{total_gemas})"
+    MensagemTempo = pygame.time.get_ticks() + 2000
+
+def fechar_fenda(nome):
+    global MensagemAoColetarItemLabirinto, MensagemTempo
+    if nome not in fendas_fechadas:
+        fendas_fechadas.append(nome)
+    faltam = 3 - len(fendas_fechadas)
+    if faltam > 0:
+        MensagemAoColetarItemLabirinto = f"Fenda temporal fechada! Só mais {faltam} até atingir estabilidade."
+    else:
+        MensagemAoColetarItemLabirinto = "Fenda temporal fechada! A linha do tempo está quase estável..."
+    MensagemTempo = pygame.time.get_ticks() + 4000
+
+def liberar(destino):
+    # destrava o portal do hub que leva para "destino"
+    global portais
+    portais = [(n, a, True if d == destino else l, d) for n, a, l, d in portais]
+
+def resumo_gemas():
+    return {f: (sum(g.coletado for g in gemas if g.fase == f), sum(1 for g in gemas if g.fase == f))
+            for f in ("castelo", "labirinto", "futuro")}
+
+def gema_visivel(g):
+    # a gema do quarto do rei só aparece depois que a porta do quarto abre
+    if g.fase == "castelo":
+        c0, c1, l0, l1 = SALA_QUARTO
+        if c0 <= g.coluna <= c1 and l0 <= g.linha <= l1:
+            return castelo.quarto_aberto
+    return True
 
 def posicionar(casa):
     personagem.rect.topleft = (casa[0] * Tamanho + Margem, casa[1] * Tamanho + Margem)
@@ -105,6 +157,11 @@ def escrever(texto, fonte_usada, cor, centro):
     imagem = fonte_usada.render(texto, True, cor)
     tela.blit(imagem, imagem.get_rect(center=centro))
 
+def hud():
+    # contadores no canto da tela
+    escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
+    escrever(f"Gemas: {gemas_pegas}/{total_gemas}", fonte_inventario, cores["Branco"], (150, 50))
+
 def carregar(nome):
     img = pygame.image.load(os.path.join(PASTA, "imagens", nome)).convert_alpha()
     return pygame.transform.scale(img, (Tamanho, Tamanho))
@@ -117,7 +174,7 @@ img_tocha = carregar("tocha1.png")
 #principal
 OPCOES = ["Jogar", "Sair"]
 opcao = 0
-estado = "menu"  # "menu", "hub" ou "labirinto"
+estado = "menu"  # "menu", "hub", "labirinto", "castelo", "futuro" ou "segredo"
 rodando = True
 
 while rodando:
@@ -133,14 +190,23 @@ while rodando:
                     if OPCOES[opcao] == "Jogar":
                         estado = "hub"
                         posicionar(INICIO_HUB)
+                        tempo_inicio = pygame.time.get_ticks()
                     else:
                         rodando = False #ACABA O LOOP PRINCIPAL
             elif estado == "castelo" and evento.key in (pygame.K_e, pygame.K_RETURN):
                 castelo.interagir(personagem)  # conversar / usar objeto / avançar diálogo
+            elif estado == "segredo" and evento.key in (pygame.K_e, pygame.K_RETURN):
+                sala.interagir(personagem)     # falar com o Moxxie / relógio
+            elif estado == "futuro" and evento.key in (pygame.K_e, pygame.K_SPACE, pygame.K_RETURN):
+                futuro.lancar()                # lançar o orbe de volta no boss (ou tentar de novo)
             elif evento.key == pygame.K_ESCAPE:
-                if estado in ("labirinto", "castelo"):
+                if estado in ("labirinto", "castelo", "futuro", "segredo"):
+                    if estado == "segredo":
+                        sala.parar()
+                        posicionar(volta_hub)
+                    else:
+                        posicionar(INICIO_HUB)
                     estado = "hub"
-                    posicionar(INICIO_HUB)
                 else:
                     estado = "menu"
 
@@ -166,15 +232,24 @@ while rodando:
             
         if estado == "hub":
             bloqueados = [area for nome, area, liberado, destino in portais if not liberado]
-            mover(personagem.rect, dx, dy, bloqueados)
+            mover(personagem.rect, dx, dy, bloqueados + hub.paredes)  # portais travados + paredes e pilares do hub
             for nome, area, liberado, destino in portais:
                 if liberado and area.collidepoint(personagem.rect.center):
                     estado = destino
                     if estado == "castelo":
                         castelo.entrar(personagem)
+                    elif estado == "futuro":
+                        futuro.entrar(personagem)
                     else:
                         posicionar(inicio)
                     break
+            segredo = hub.segredo_em(personagem.rect) if estado == "hub" else None
+            if segredo:  # entrou numa parede rachada
+                tipo, volta_hub = segredo
+                salas_secretas.add(tipo)
+                sala = SalaSecreta(LARGURA, ALTURA, tipo)
+                sala.entrar(personagem)
+                estado = "segredo"
         elif estado == "castelo":
             castelo.atualizar(personagem, mover, dx, dy)
             if castelo.tem_chave and not coletaveis["Coletavel_1"].coletado:
@@ -183,7 +258,8 @@ while rodando:
                 castelo.concluido = False
                 estado = "hub"
                 posicionar(INICIO_HUB)
-                portais = [(n, a, True if d == "labirinto" else l, d) for n, a, l, d in portais]
+                liberar("labirinto")
+                fechar_fenda("castelo")
         elif estado == "labirinto":
             mover(personagem.rect, dx, dy, paredes) #chama a função de move
 
@@ -203,9 +279,31 @@ while rodando:
             if saida.collidepoint(personagem.rect.center):
                 estado = "hub"
                 posicionar(INICIO_HUB)
+                liberar("futuro")
+                fechar_fenda("labirinto")
+        elif estado == "futuro":
+            futuro.atualizar(personagem, mover, dx, dy)
+            if futuro.concluido:  # derrotou o boss: volta ao hub
+                futuro.concluido = False
+                estado = "hub"
+                posicionar(INICIO_HUB)
+                fechar_fenda("futuro")
+        elif estado == "segredo":
+            sala.atualizar(personagem, mover, dx, dy)
+            if sala.saiu:
+                sala.parar()
+                estado = "hub"
+                posicionar(volta_hub)
+
+        # gemas: vale para qualquer fase (as posições estão no mundo, então a colisão é igual com ou sem câmera)
+        if estado in ("castelo", "labirinto", "futuro"):
+            for g in gemas:
+                if g.fase == estado and not g.coletado and gema_visivel(g) and personagem.rect.colliderect(g.rect):
+                    coletar_gema(g)
 
     # 3 Desenhos das areas
     tela.fill(cores["Preto"])###pinta o "fundo" da tela de preto
+    t = pygame.time.get_ticks() / 1000   # segundos (animações do hub e das gemas)
 
     if estado == "menu": 
         escrever("TimeStreaks", fonte_titulo, cores["Branco"], (LARGURA // 2, 180))
@@ -214,11 +312,8 @@ while rodando:
             escrever(texto, fonte, cor, (LARGURA // 2, 320 + i * 60))
     else:
         if estado == "hub":
-            for nome, area, liberado, destino in portais:
-                cor = cores["Dourado"] if liberado else cores["Cinza"]
-                pygame.draw.rect(tela, cor, area)
-                escrever(nome, fonte, cor, (area.centerx, area.top - 25))
-            escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
+            hub.desenhar(tela, portais, resumo_gemas(), t)
+            hud()
 
         elif estado == "labirinto":
             rnd = random.Random(42) 
@@ -246,15 +341,27 @@ while rodando:
             for coletavel in coletaveis.values():# Desenha o coletavel só da fase do labirinto por enquanto, só como teste mesmo
                 if coletavel.fase == estado:
                     coletavel.DesenharNaTela(tela, cores["Amarelo"])
-            escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
+            for g in gemas:
+                if g.fase == "labirinto":
+                    g.desenhar_camera(tela, 0, 0, t)
+            hud()
             
             for inimigo in inimigos:
                 inimigo.DesenharNaTela(tela)
 
         elif estado == "castelo":
             castelo.desenhar(tela, personagem)  # o castelo desenha o jogador com a câmera
-            escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25)) # coletáveis no castelo
-        if estado != "castelo":
+            cam_x, cam_y = castelo.camera(personagem)
+            for g in gemas:
+                if g.fase == "castelo" and gema_visivel(g):
+                    g.desenhar_camera(tela, cam_x, cam_y, t)
+            hud() # coletáveis e gemas no castelo
+        elif estado == "futuro":
+            futuro.desenhar(tela, personagem, [g for g in gemas if g.fase == "futuro"])  # desenha o jogador com a câmera
+            hud()
+        elif estado == "segredo":
+            sala.desenhar(tela, personagem)
+        if estado not in ("castelo", "futuro", "segredo"):
             personagem.DesenharNaTela(tela) #desenhar o personagem na tela usando o método DesenharNaTela da função CriarPersonagemDoLabirinto
     if pygame.time.get_ticks() < MensagemTempo:
         escrever(MensagemAoColetarItemLabirinto, fonte_inventario, cores["Amarelo"], (LARGURA // 2, ALTURA - 40))
