@@ -21,6 +21,19 @@ fonte = pygame.font.SysFont("arial", 28, bold=True)
 fonte_titulo = pygame.font.SysFont("arial", 80, bold=True)
 fonte_inventario = pygame.font.SysFont("arial", 20, bold=True)
 
+sound1 = pygame.mixer.Sound('sounds/pickupsound.wave')
+sound1.set_volume(0.2)
+somdano = pygame.mixer.Sound('sounds/Damegesound.wave')
+somdano.set_volume(0.1)
+sommorte = pygame.mixer.Sound('sounds/Deathsound.wave')
+sommorte.set_volume(0.2)
+somteletrans = pygame.mixer.Sound('sounds/teletransporte.wave')
+somteletrans.set_volume(0.2)
+somboss = pygame.mixer.music.load('sounds/bosssom.mp3')
+
+
+
+
 #labirinto
 paredes = [] 
 armadilha = []
@@ -64,6 +77,7 @@ inimigos = [
 castelo = Castelo(LARGURA, ALTURA)  # fase 1 (castelo); precisa vir depois do set_mode
 hub = Hub(LARGURA, ALTURA)          # hub com paredes, pilares, portais animados e entradas secretas
 futuro = Futuro(LARGURA, ALTURA)    # fase bullet hell
+vida_futuro_anterior = futuro.vida
 sala = None                         # sala secreta atual (criada ao entrar numa parede rachada)
 volta_hub = INICIO_HUB              # onde o jogador reaparece no hub ao sair de uma sala secreta
 
@@ -201,6 +215,9 @@ opcao = 0
 estado = "menu"  # "menu", "hub", "labirinto", "castelo", "futuro" ou "segredo"
 rodando = True
 
+vida_anterior = personagem.vida_atual
+
+ultimosomdano = 0
 while rodando:
     # 1 Eventos
     for evento in pygame.event.get():
@@ -256,6 +273,7 @@ while rodando:
                 dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s] ) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade * 2
 
         if estado == "hub":
+            pygame.mixer.music.stop()
             bloqueados = [area for nome, area, liberado, destino in portais if not liberado]
             mover(personagem.rect, dx, dy, bloqueados + hub.paredes)  # portais travados + paredes e pilares do hub
             for nome, area, liberado, destino in portais:
@@ -263,9 +281,18 @@ while rodando:
                     estado = destino
                     if estado == "castelo":
                         castelo.entrar(personagem)
+                        pygame.mixer.music.load('sounds/castelo_ambiente.wave')
+                        pygame.mixer.music.set_volume(0.3)
+                        pygame.mixer.music.play()
                     elif estado == "futuro":
                         futuro.entrar(personagem)
+                        pygame.mixer.music.load('sounds/bosssom.mp3')
+                        pygame.mixer.music.set_volume(0.3)
+                        pygame.mixer.music.play()
                     else:
+                        pygame.mixer.music.load('sounds/labirinto_ambiente.wave')
+                        pygame.mixer.music.set_volume(0.3)
+                        pygame.mixer.music.play()
                         reiniciar_labirinto()
                     break
             segredo = hub.segredo_em(personagem.rect) if estado == "hub" else None
@@ -292,6 +319,7 @@ while rodando:
                 inimigo.atualizar(personagem, paredes, MAPA, meio_mapa, armadilha)
 
             if personagem.vida_atual <= 0:
+                pygame.mixer.find_channel(True).play(sommorte)
                 reiniciar_labirinto()
                 MensagemAoColetarItemLabirinto = "Os dinossauros te pegaram! Tente de novo."
                 MensagemTempo = pygame.time.get_ticks() + 3000
@@ -301,10 +329,14 @@ while rodando:
                     if not coletavel.coletado:# verifica se não foi coletado
                         if personagem.rect.colliderect(coletavel.rect):
                             coletar(coletavel)
+                            sound1.set_volume(0.5)
+                            sound1.play()
 
             for a in armadilha:
                 if a.collidepoint(personagem.rect.center):
                     posicionar(inicio)
+                    somteletrans.set_volume(0.2)
+                    somteletrans.play()
                     for inimigo in inimigos:
                         inimigo.reiniciar()  # senão o dinossauro te seguiria até o começo
 
@@ -333,7 +365,11 @@ while rodando:
             for g in gemas:
                 if g.fase == estado and not g.coletado and gema_visivel(g) and personagem.rect.colliderect(g.rect):
                     coletar_gema(g)
-
+                    sound1.play()
+    if futuro.vida < vida_futuro_anterior:
+        som = sommorte if futuro.vida <= 0 else somdano
+        pygame.mixer.find_channel(True).play(som)
+    vida_futuro_anterior = futuro.vida
     # 3 Desenhos das areas
     tela.fill(cores["Preto"])###pinta o "fundo" da tela de preto
     t = pygame.time.get_ticks() / 1000   # segundos (animações do hub e das gemas)
@@ -386,6 +422,11 @@ while rodando:
 
             for inimigo in inimigos:
                 inimigo.DesenharNaTela(tela)
+                agora = pygame.time.get_ticks()
+                if personagem.rect.colliderect(inimigo) and agora - ultimosomdano > 400:
+                    somdano.set_volume(0.5)
+                    somdano.play()
+                    ultimosomdano = agora                
 
             hud()
             barra_de_vida()
