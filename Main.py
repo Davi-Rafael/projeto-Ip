@@ -197,14 +197,18 @@ def barra_de_vida():
     pygame.draw.rect(tela, cores["Branco"], fundo, 2)
 
 def carregar(nome):
-    img = pygame.image.load(os.path.join(PASTA, "imagens", nome)).convert_alpha()
+    img = pygame.image.load(os.path.join(PASTA, "imagens", "labirinto", nome)).convert_alpha()
     return pygame.transform.scale(img, (Tamanho, Tamanho))
 
-img_parede = carregar("parede1.png")
-img_chaos = [carregar("chao1.png"), carregar("chao2.png"), carregar("chao3.png")]
-img_espinhos = carregar("espinhos.png")
-img_porta = carregar("porta.png")
-img_tocha = carregar("tocha1.png")
+img_parede = carregar("parede_pre.png")
+img_chaos = [carregar("chao_pre1.png"), carregar("chao_pre2.png"), carregar("chao_pre3.png")]
+img_espinhos = carregar("espinhos_pre.png")
+img_porta = carregar("caverna_pre.png")
+img_tocha = carregar("cipo_pre.png")
+
+capa = pygame.image.load(os.path.join(PASTA, "imagens", "capa.png")).convert()
+capa = pygame.transform.scale(capa, (LARGURA, ALTURA))  # estica para o tamanho da janela
+BOTOES = [pygame.Rect(LARGURA // 2 - 110, 270 - 28 + i * 70, 220, 56) for i in range(2)]  # Jogar e Sair dentro do portal
 #principal
 OPCOES = ["Jogar", "Sair"]
 opcao = 0
@@ -371,10 +375,15 @@ while rodando:
     t = pygame.time.get_ticks() / 1000   # segundos (animações do hub e das gemas)
 
     if estado == "menu": 
-        escrever("TimeStreaks", fonte_titulo, cores["Branco"], (LARGURA // 2, 180))
+        tela.blit(capa, (0, 0))  # capa no fundo (o título "TimeStreaks" já está desenhado nela)
         for i, texto in enumerate(OPCOES):
-            cor = cores["Amarelo"] if i == opcao else cores["Branco"]
-            escrever(texto, fonte, cor, (LARGURA // 2, 320 + i * 60))
+            ativo = (i == opcao)
+            cor = cores["Amarelo"] if ativo else (150, 230, 255)  # amarelo no selecionado, ciano claro no outro
+            fundo = pygame.Surface(BOTOES[i].size, pygame.SRCALPHA)  # fundo escuro semitransparente para o texto ler bem sobre o portal
+            pygame.draw.rect(fundo, (10, 6, 28, 215), fundo.get_rect(), border_radius=28)
+            tela.blit(fundo, BOTOES[i].topleft)
+            pygame.draw.rect(tela, cor, BOTOES[i], 3, border_radius=28)  # moldura arredondada
+            escrever(texto, fonte, cor if ativo else cores["Branco"], BOTOES[i].center)  # texto centralizado no botão
     else:
         if estado == "hub":
             hub.desenhar(tela, portais, resumo_gemas(), t)
@@ -397,7 +406,8 @@ while rodando:
                             tela.blit(img_tocha, posica)
 
                     elif letra == "J":
-                        tela.blit(img_espinhos, posica) # espinhos no lugar do bloco amarelo
+                        tela.blit(img_chaos[0], posica)   # chão normal por baixo
+                        tela.blit(img_espinhos, posica)   # espinhos (transparentes) por cima
                     else:
                         tela.blit(rnd.choice(img_chaos), posica) # chão medieval no lugar do preto
 
