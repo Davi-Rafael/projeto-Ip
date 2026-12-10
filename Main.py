@@ -42,23 +42,15 @@ for nome, x, y, liberado, destino in PORTAIS:
 lado = Tamanho - 2 * Margem
 personagem = CriarPersonagemLabirinto(os.path.join(PASTA, "imagens", "personagem.png"), lado, lado, 0, 0) #CRIAÇÃO DO PERSONAGEM
 
-meio_mapa = len(MAPA[0]) // 2
-#imagens dos dinossauros no labirinto (normal, alerta, perseguindo e os dois pulos)
+#pasta com as imagens e animações dos dinossauros
 pasta_dinos = os.path.join(PASTA, "imagens", "dinossauros")
-imagens_dino = tuple(os.path.join(pasta_dinos, nome) for nome in (
-    "dino_normal.png",
-    "dino_alerta.png",
-    "dino_perseguindo.png",
-    "dino_pulando.png",
-    "dino_pulando_perseguindo.png",
-))
 
 inimigos = [
-    Inimigo([(13, 9), (5, 9)], Tamanho, lado, 1.0, "esquerda", *imagens_dino),
-    Inimigo([(33, 9), (27, 9)], Tamanho, lado, 1.0, "direita", *imagens_dino),
-    Inimigo([(31, 13), (23, 13)], Tamanho, lado, 1.0, "direita", *imagens_dino),
-    Inimigo([(9, 7), (9, 1)], Tamanho, lado, 1.0, "esquerda", *imagens_dino),
-    Inimigo([(18, 7), (22, 7), (22, 9), (18, 9)], Tamanho, lado, 1.0, "direita", *imagens_dino),
+    Inimigo([(13, 9), (5, 9)], Tamanho, lado, 1.0, pasta_dinos),
+    Inimigo([(33, 9), (27, 9)], Tamanho, lado, 1.0, pasta_dinos),
+    Inimigo([(31, 13), (23, 13)], Tamanho, lado, 1.0, pasta_dinos),
+    Inimigo([(9, 7), (9, 1)], Tamanho, lado, 1.0, pasta_dinos),
+    Inimigo([(18, 7), (22, 7), (22, 9), (18, 9)], Tamanho, lado, 1.0, pasta_dinos),
 ]
 
 castelo = Castelo(LARGURA, ALTURA)  # fase 1 (castelo); precisa vir depois do set_mode
@@ -289,7 +281,7 @@ while rodando:
             mover(personagem.rect, dx, dy, paredes) #chama a função de move
 
             for inimigo in inimigos:
-                inimigo.atualizar(personagem, paredes, MAPA, meio_mapa, armadilha)
+                inimigo.atualizar(personagem, paredes, MAPA, armadilha)
 
             if personagem.vida_atual <= 0:
                 reiniciar_labirinto()
@@ -404,6 +396,9 @@ while rodando:
             sala.desenhar(tela, personagem)
         if estado not in ("castelo", "futuro", "segredo"):
             personagem.DesenharNaTela(tela) #desenhar o personagem na tela usando o método DesenharNaTela da função CriarPersonagemDoLabirinto
+        if estado == "labirinto":
+            for inimigo in inimigos:
+                inimigo.DesenharEfeito(tela)  # estrela da mordida
     if pygame.time.get_ticks() < MensagemTempo:
         escrever(MensagemAoColetarItemLabirinto, fonte_inventario, cores["Amarelo"], (LARGURA // 2, ALTURA - 40))
     pygame.display.flip()

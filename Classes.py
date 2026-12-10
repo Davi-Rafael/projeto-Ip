@@ -1,6 +1,6 @@
 import pygame
 import math
-import random
+import os
 from collections import deque
 
 class CriarPersonagemLabirinto():
@@ -68,23 +68,34 @@ class Coletavel():
                 tela.blit(self.imagem, self.pos) # desenha a imagem na casa do coletável
 
 class Inimigo():
-    def __init__(self, rota, tamanho, tamanho_sprite, velocidade, lado, imagem_normal, imagem_alerta, imagem_perseguindo,
-                 imagem_pulando, imagem_pulando_perseguindo):
+    def __init__(self, rota, tamanho, tamanho_sprite, velocidade, pasta_imagens):
         medida = (tamanho_sprite, tamanho_sprite)
-        # Imagens dos três estados e dos pulos
-        self.imagens = {}
-        for nome, caminho in (("patrulhando", imagem_normal), ("alerta", imagem_alerta), ("perseguindo", imagem_perseguindo),
-                              ("pulando", imagem_pulando), ("pulando_perseguindo", imagem_pulando_perseguindo)):
-            imagem = pygame.image.load(caminho).convert_alpha()
-            self.imagens[nome] = pygame.transform.scale(imagem, medida)
+
+        def carregar(nome, escala=medida):
+            imagem = pygame.image.load(os.path.join(pasta_imagens, nome + ".png")).convert_alpha()
+            return pygame.transform.scale(imagem, escala) if escala else imagem
+
+        # imagens paradas (as que já existiam)
+        self.img_alerta = carregar("dino_alerta")
+        self.img_pulando = carregar("dino_pulando")
+        self.img_pulando_perseguindo = carregar("dino_pulando_perseguindo")
+
+        # animações: cada uma é uma lista de quadros
+        self.anim_andando = [carregar(f"dino_andando_{i}") for i in range(4)]
+        self.anim_correndo = [carregar(f"dino_correndo_{i}") for i in range(6)]
+        self.anim_atacando = [carregar(f"dino_atacando_{i}") for i in range(4)]
+        self.anim_confuso = [carregar(f"dino_confuso_{i}") for i in range(2)]
+
+        # efeitos (ficam no tamanho original do png)
+        self.img_interrogacao = carregar("interrogacao", None)
+        self.anim_impacto = [carregar(f"impacto_{i}", None) for i in range(2)]
 
         self.rota = rota #Onde ele vai rondar
         self.tamanho = tamanho
-        self.lado = lado
         self.rect = pygame.Rect((0, 0), medida)
 
         self.velocidade = velocidade
-        self.velocidade_perseguindo = 3.0
+        self.velocidade_perseguindo = 2.5       # antes era 3.0
 
         self.dano = 20
 
@@ -99,6 +110,13 @@ class Inimigo():
         self.tempo_alerta = 200                 # entra em alerta
         self.tempo_memoria = 1000               # continua sabendo onde vc está depois de te perder
         self.tempo_busca = 4000                 # tempo sem te ver até desistir
+        self.tempo_confuso = 2000               # quanto tempo fica confuso antes de voltar a patrulhar
+
+        #Animação
+        self.pixels_por_quadro_andando = 7      # a cada 7 pixels andados troca a perna
+        self.pixels_por_quadro_correndo = 8
+        self.tempo_quadro_ataque = 100          # milissegundos de cada quadro da mordida
+        self.avanco_ataque = (-3, 6, 6, 1)      # quanto o desenho recua/avança em cada quadro
 
         self.reiniciar()
 
@@ -110,21 +128,27 @@ class Inimigo():
         self.rect.center = (round(self.x), round(self.y))
         self.indice_rota = 1 % len(self.rota)
 
-        self.altura_pulo = 0            # 0 = no chão
-        self.virado_esquerda = False    # as imagens originais olham para a direita
+        self.altura_pulo = 0 # 0 está no chão
+        self.virado_esquerda = False    
 
         coluna, linha = self.rota[self.indice_rota]
         self.olhar_para(coluna - self.casa[0], linha - self.casa[1])
 
         self.inicio_alerta = 0
         self.visto_em = 0
-        self.destino = None        # última casa onde o jogador foi percebido
-        self.casa_anterior = None  # usada na busca, para não ficar indo e voltando
+        self.destino = None #última casa em que o jogador foi percebido
+
+        self.distancia_andada = 0  # controla qual quadro das pernas aparece
+        self.direcao_ataque = (1, 0)
+        self.golpe_aplicado = False
+        self.acertou = False
+        self.ponto_impacto = (0, 0)
         self.mudar_estado("patrulhando")
 
     def mudar_estado(self, novo_estado):
         self.estado = novo_estado
-        self.imagem = self.imagens[novo_estado]
+        self.inicio_estado = pygame.time.get_ticks()
+        self.vez_de_olhar = 0
 
     def centro_da_casa(self, casa):
         meio = self.tamanho // 2
@@ -154,12 +178,13 @@ class Inimigo():
         dy = personagem.rect.centery - self.rect.centery
         distancia = math.hypot(dx, dy)
 
-        atento = self.estado != "patrulhando"
+        # patrulhando ou confuso ele só enxerga para onde está olhando
+        atento = self.estado not in ("patrulhando", "confuso")
         alcance = self.alcance_perseguindo if atento else self.alcance_visao
         if distancia > alcance:
             return False
 
-        # patrulhando e longe: o jogador precisa estar dentro do campo de visão na frente
+        # distraído e longe: o jogador precisa estar dentro do campo de visão na frente
         if not atento and distancia > self.alcance_perto:
             produto = (dx * self.direcao[0] + dy * self.direcao[1]) / distancia
             if produto < math.cos(math.radians(self.angulo_visao)):
@@ -168,20 +193,16 @@ class Inimigo():
         return self.linha_de_visao_livre(personagem, paredes)
 
     # caminho
-    def vizinhos(self, casa, mapa, meio_mapa):
+    def vizinhos(self, casa, mapa):
         x, y = casa
         for vx, vy in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
             if vy < 0 or vy >= len(mapa) or vx < 0 or vx >= len(mapa[vy]):
                 continue
             if mapa[vy][vx] == "#":
                 continue
-            if self.lado == "esquerda" and vx >= meio_mapa:
-                continue
-            if self.lado == "direita" and vx < meio_mapa:
-                continue
             yield (vx, vy)
 
-    def buscar_caminho(self, inicio, destino, mapa, meio_mapa):
+    def buscar_caminho(self, inicio, destino, mapa):
         # vai até a casa alcançável mais próxima dele
         fila = deque([inicio])
         anteriores = {inicio: None}
@@ -195,7 +216,7 @@ class Inimigo():
                 melhor, menor = atual, falta
             if atual == destino:
                 break
-            for vizinho in self.vizinhos(atual, mapa, meio_mapa):
+            for vizinho in self.vizinhos(atual, mapa):
                 if vizinho not in anteriores:
                     anteriores[vizinho] = atual
                     fila.append(vizinho)
@@ -215,10 +236,10 @@ class Inimigo():
         dx, dy = alvo_x - self.x, alvo_y - self.y
         distancia = math.hypot(dx, dy)
         self.olhar_para(dx, dy)
+        self.distancia_andada += min(distancia, velocidade)  #faz as pernas mexerem
 
         if distancia <= velocidade:  # chegou
             self.x, self.y = alvo_x, alvo_y
-            self.casa_anterior = self.casa
             self.casa = self.proxima
             self.proxima = None
         else:
@@ -226,43 +247,60 @@ class Inimigo():
             self.y += dy / distancia * velocidade
         self.rect.center = (round(self.x), round(self.y))
 
-    def mover_para(self, destino, velocidade, mapa, meio_mapa):
+    def mover_para(self, destino, velocidade, mapa):
         # devolve False se já está o mais perto possível do destino
         if self.proxima is None:
-            caminho = self.buscar_caminho(self.casa, destino, mapa, meio_mapa)
+            caminho = self.buscar_caminho(self.casa, destino, mapa)
             if len(caminho) < 2:
                 return False
             self.proxima = caminho[1]
         else:
             # está entre duas casas: se o destino ficou para trás, dá meia-volta na hora
-            caminho = self.buscar_caminho(self.proxima, destino, mapa, meio_mapa)
+            caminho = self.buscar_caminho(self.proxima, destino, mapa)
             if len(caminho) > 1 and caminho[1] == self.casa:
                 self.casa, self.proxima = self.proxima, self.casa
         self.dar_passo(velocidade)
         return True
 
-    def patrulhar(self, mapa, meio_mapa):
+    def patrulhar(self, mapa):
         if self.proxima is None and self.casa == self.rota[self.indice_rota]:
             self.indice_rota = (self.indice_rota + 1) % len(self.rota)
-        self.mover_para(self.rota[self.indice_rota], self.velocidade, mapa, meio_mapa)
+        self.mover_para(self.rota[self.indice_rota], self.velocidade, mapa)
 
-    def procurar(self, mapa, meio_mapa):
-        # chegou onde viu o jogador pela última vez e continua explorando os corredores
-        if self.proxima is None:
-            opcoes = list(self.vizinhos(self.casa, mapa, meio_mapa))
-            if len(opcoes) > 1 and self.casa_anterior in opcoes:
-                opcoes.remove(self.casa_anterior)
-            if not opcoes:
-                return
-            self.proxima = random.choice(opcoes)
-        self.dar_passo(self.velocidade_perseguindo)
-
-    def voltar_para_rota(self, mapa, meio_mapa):
+    def voltar_para_rota(self, mapa):
         #escolhe o ponto da rota com o caminho mais curto a partir de onde está
         inicio = self.proxima or self.casa
-        distancias = [len(self.buscar_caminho(inicio, ponto, mapa, meio_mapa)) for ponto in self.rota]
+        distancias = [len(self.buscar_caminho(inicio, ponto, mapa)) for ponto in self.rota]
         self.indice_rota = distancias.index(min(distancias))
         self.mudar_estado("patrulhando")
+
+    # confusão
+    def olhar_ao_redor(self, agora):
+        # vira a cabeça do lado pro outro, procurando o jogador
+        vez = (agora - self.inicio_estado) // 500   # muda a cada meio segundo
+        if vez != self.vez_de_olhar:
+            self.vez_de_olhar = vez
+            self.olhar_para(1 if self.virado_esquerda else -1, 0)
+
+    # ataque
+    def iniciar_ataque(self, personagem):
+        dx = personagem.rect.centerx - self.x
+        dy = personagem.rect.centery - self.y
+        self.olhar_para(dx, dy)
+        self.direcao_ataque = self.direcao
+        self.golpe_aplicado = False
+        self.acertou = False
+        self.mudar_estado("atacando")
+
+    def atacar(self, personagem, agora):
+        passou = agora - self.inicio_estado
+        # o dano acontece junto com o quadro da mordida
+        if not self.golpe_aplicado and passou >= self.tempo_quadro_ataque:
+            self.golpe_aplicado = True
+            self.acertou = personagem.levar_golpe(self.dano)
+            self.ponto_impacto = personagem.rect.center
+        if passou >= self.tempo_quadro_ataque * len(self.anim_atacando):
+            self.mudar_estado("perseguindo")
 
     # pulo
     def atualizar_pulo(self, armadilhas):
@@ -277,7 +315,7 @@ class Inimigo():
                 break
 
     #  comportamento 
-    def atualizar(self, personagem, paredes, mapa, meio_mapa, armadilhas):
+    def atualizar(self, personagem, paredes, mapa, armadilhas):
         agora = pygame.time.get_ticks()
         visivel = self.jogador_visivel(personagem, paredes)
         encostou = self.rect.colliderect(personagem.rect.inflate(4, 4))
@@ -295,7 +333,7 @@ class Inimigo():
                 self.mudar_estado("alerta")
                 self.inicio_alerta = agora
             else:
-                self.patrulhar(mapa, meio_mapa)
+                self.patrulhar(mapa)
 
         # Estado 2: alerta
         elif self.estado == "alerta":
@@ -307,31 +345,64 @@ class Inimigo():
         elif self.estado == "perseguindo":
             sem_ver = agora - self.visto_em
             if sem_ver >= self.tempo_busca:
-                self.voltar_para_rota(mapa, meio_mapa)
+                self.mudar_estado("confuso")
             else:
                 if sem_ver <= self.tempo_memoria:
                     self.destino = casa_jogador
-                if self.destino is None:
-                    self.procurar(mapa, meio_mapa)
-                elif not self.mover_para(self.destino, self.velocidade_perseguindo, mapa, meio_mapa):
-                    if not visivel:
-                        self.destino = None  #chegou e não achou, começa a procurar
+                chegou = not self.mover_para(self.destino, self.velocidade_perseguindo, mapa)
+                if chegou and not visivel:
+                    self.mudar_estado("confuso")  # foi até onde te viu e não achou
+
+        # Estado 4: confuso
+        elif self.estado == "confuso":
+            if encostou:
+                self.mudar_estado("perseguindo")
+            elif visivel:
+                self.mudar_estado("alerta")
+                self.inicio_alerta = agora
+            elif agora - self.inicio_estado >= self.tempo_confuso:
+                self.voltar_para_rota(mapa)
+            else:
+                self.olhar_ao_redor(agora)
+
+        # Estado 5: atacando (fica parado dando a mordida)
+        elif self.estado == "atacando":
+            self.atacar(personagem, agora)
 
         self.atualizar_pulo(armadilhas)
 
-        # Dano
-        if self.rect.colliderect(personagem.rect.inflate(4, 4)):
-            personagem.levar_golpe(self.dano)
+        # começa um ataque se tiver encostado nele e o jogador já pode levar dano de novo
+        if (self.estado == "perseguindo" and agora >= personagem.invulneravel_ate
+                and self.rect.colliderect(personagem.rect.inflate(4, 4))):
+            self.iniciar_ataque(personagem)
+
+    # desenho
+    def quadro_do_ataque(self):
+        passou = pygame.time.get_ticks() - self.inicio_estado
+        return min(passou // self.tempo_quadro_ataque, len(self.anim_atacando) - 1)
+
+    def imagem_atual(self):
+        agora = pygame.time.get_ticks()
+        if self.estado == "atacando":
+            return self.anim_atacando[self.quadro_do_ataque()]
+        if self.estado == "alerta":
+            return self.img_alerta
+        if self.estado == "confuso":
+            return self.anim_confuso[(agora // 300) % len(self.anim_confuso)]
+        if self.estado == "patrulhando":
+            if self.altura_pulo > 0:
+                return self.img_pulando
+            quadro = int(self.distancia_andada // self.pixels_por_quadro_andando)
+            return self.anim_andando[quadro % len(self.anim_andando)]
+        # perseguindo
+        if self.altura_pulo > 0:
+            return self.img_pulando_perseguindo
+        quadro = int(self.distancia_andada // self.pixels_por_quadro_correndo)
+        return self.anim_correndo[quadro % len(self.anim_correndo)]
 
     def DesenharNaTela(self, tela):
-        imagem = self.imagem
+        imagem = self.imagem_atual()
         if self.altura_pulo > 0:
-            # troca para a imagem de pulo
-            if self.estado == "patrulhando":
-                imagem = self.imagens["pulando"]
-            elif self.estado == "perseguindo":
-                imagem = self.imagens["pulando_perseguindo"]
-
             # sombra no chão: diminui quanto mais alto o dinossauro está
             largura = self.rect.width - self.altura_pulo
             sombra = pygame.Surface((largura, 6), pygame.SRCALPHA)
@@ -341,5 +412,27 @@ class Inimigo():
         if self.virado_esquerda:
             imagem = pygame.transform.flip(imagem, True, False)  # espelha na horizontal
 
-        # só o desenho sobe, o self.rect (colisão) continua no chão
-        tela.blit(imagem, self.rect.move(0, -self.altura_pulo))
+        # o dinossauro recua e avança na direção do jogador, tipo dando um bote
+        avanco_x = avanco_y = 0
+        if self.estado == "atacando":
+            avanco = self.avanco_ataque[self.quadro_do_ataque()]
+            avanco_x = round(self.direcao_ataque[0] * avanco)
+            avanco_y = round(self.direcao_ataque[1] * avanco)
+
+        # só o desenho se mexe, o self.rect (colisão) continua no chão
+        posicao = self.rect.move(avanco_x, avanco_y - self.altura_pulo)
+        tela.blit(imagem, posicao)
+
+        if self.estado == "confuso":
+            # a "?" em cima
+            balanco = (pygame.time.get_ticks() // 250) % 2 * 2
+            x = posicao.right - 10 if self.virado_esquerda else posicao.left + 3
+            tela.blit(self.img_interrogacao, (x, posicao.top - 3 - balanco))
+
+    def DesenharEfeito(self, tela):
+        # estrela da mordida
+        if self.estado == "atacando" and self.acertou:
+            quadro = self.quadro_do_ataque()
+            if quadro in (1, 2):
+                imagem = self.anim_impacto[quadro - 1]
+                tela.blit(imagem, imagem.get_rect(center=self.ponto_impacto))
