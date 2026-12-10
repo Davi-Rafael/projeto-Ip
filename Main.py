@@ -175,10 +175,21 @@ def escrever(texto, fonte_usada, cor, centro):
     imagem = fonte_usada.render(texto, True, cor)
     tela.blit(imagem, imagem.get_rect(center=centro))
 
+def escrever_esq(texto, fonte_usada, cor, esquerda_meio):
+    # escreve o texto começando na esquerda (em vez de centralizado)
+    imagem = fonte_usada.render(texto, True, cor)
+    tela.blit(imagem, imagem.get_rect(midleft=esquerda_meio))
+
 def hud():
-    # contadores no canto da tela
-    escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
-    escrever(f"Gemas: {gemas_pegas}/{total_gemas}", fonte_inventario, cores["Branco"], (150, 50))
+    # inventário no canto da tela: "Inventário:" seguido das imagens dos itens pegos
+    escrever_esq("Inventário:", fonte_inventario, cores["Branco"], (20, 25))
+    x = 20 + fonte_inventario.size("Inventário:")[0] + 10
+    for item in inventario:
+        icone = ICONES_INVENTARIO.get(item.nome)
+        if icone:
+            tela.blit(icone, (x, 25 - TAM_ICONE // 2))
+            x += TAM_ICONE + 6
+    escrever_esq(f"Gemas: {gemas_pegas}/{total_gemas}", fonte_inventario, cores["Branco"], (20, 60))
 
 def barra_de_vida():
     fundo = pygame.Rect(LARGURA - 200 - 20, 11, 200, 18)
@@ -191,6 +202,17 @@ def barra_de_vida():
 def carregar(nome):
     img = pygame.image.load(os.path.join(PASTA, "imagens", "labirinto", nome)).convert_alpha()
     return pygame.transform.scale(img, (Tamanho, Tamanho))
+
+# ícones do inventário (um por nome de item)
+TAM_ICONE = 32
+def carregar_icone(caminho):
+    img = pygame.image.load(caminho).convert_alpha()
+    return pygame.transform.scale(img, (TAM_ICONE, TAM_ICONE))
+
+ICONES_INVENTARIO = {
+    "Chave": carregar_icone(os.path.join(PASTA, "imagens", "chave.png")),
+    "Botas": carregar_icone(os.path.join(PASTA, "imagens", "bota.png")),
+}
 
 img_parede = carregar("parede_pre.png")
 img_chaos = [carregar("chao_pre1.png"), carregar("chao_pre2.png"), carregar("chao_pre3.png")]
