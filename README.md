@@ -14,27 +14,24 @@ A ideia do projeto é ser um jogo estilo retrô 2D, que é composto de um total 
 
 O código foi organizado da seguinte forma:
 
-Main -> Looping principal com HUD, inventário e troca de cenários
-Constantes -> Portais, cores, posições, FPS, tamanhos e a velocidade
-Classes -> Criação do personagem no labirinto e da classe dos coletáveis
-gemas -> A criação das gemas como coletáveis
-castelo -> A fase 1 com os NPCs, chave e senha
-hub -> A área de transição de cenários(linhas temporais)
-futuro -> A fase 3 com o boss em formato bullet hell
-segredos -> Sala secreta
-imagens/ -> Pasta com sprites, tiles, áudio e imagens das cenas do jogo
+- Main -> Looping principal com HUD, inventário e troca de cenários
+- Constantes -> Portais, cores, posições, FPS, tamanhos e a velocidade
+- Classes -> Criação do personagem no labirinto e da classe dos coletáveis
+- gemas -> A criação das gemas como coletáveis
+- castelo -> A fase 1 com os NPCs, chave e senha
+- hub -> A área de transição de cenários(linhas temporais)
+- futuro -> A fase 3 com o boss em formato bullet hell
+- segredos -> Sala secreta
+- imagens/ -> Pasta com sprites, tiles, áudio e imagens das cenas do jogo
 
 ## Imagens
 
 ### Tela inicial
 ![Inicial](imagens/readme/inicio.png)
-
 ### Fase 1
 ![Fase 1](imagens/readme/fase1-preview.png)
-
 ### Fase 2
 ![Fase 2](imagens/readme/fase2-preview.png)
-
 ### Fase 3
 ![Fase 3](imagens/readme/fase3-preview.png)
 
