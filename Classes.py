@@ -1,24 +1,43 @@
 import pygame
 import math
+import random
+from collections import deque
 
 class CriarPersonagemLabirinto():
     def __init__(self, caminho_imagem, largura, tamanho, posicaox, posicaoy):
         self.rect = pygame.Rect(posicaox, posicaoy, largura, tamanho)
         imagem = pygame.image.load(caminho_imagem).convert_alpha()  # convert_alpha mantém a transparência
         self.imagem = pygame.transform.scale(imagem, (largura, tamanho))  # ajusta ao tamanho do retangulo
+
         self.vida_maxima = 100
-        self.vida_atual = self.vida_maxima  # Inicializa a vida atual como a vida máxima
+        self.vida_atual = self.vida_maxima  # Começa com a vida máxima
+        self.tempo_invulneravel = 1000 # o tmepo que fica invulnerável depois de um golpe
+        self.invulneravel_ate = 0
 
     def DesenharNaTela(self, tela):
-        tela.blit(self.imagem, self.rect)  # desenha a imagem na posição do retangulo
+        agora = pygame.time.get_ticks()
+        # pisca enquanto está invulnerável (some a cada 100 ms)
+        if agora < self.invulneravel_ate and (agora // 100) % 2 == 0:
+            return
+        tela.blit(self.imagem, self.rect)  #desenha a imagem na posição do retangulo
 
     def receber_dano(self, dano):
-        self.vida_atual -= dano  # Subtrai o dano da vida atual
+        self.vida_atual -= dano 
         if self.vida_atual < 0:
-            self.vida_atual = 0  # Garante que a vida não fique negativa
+            self.vida_atual = 0 
 
-# Classe para criar o retângulo / personagem que vai andar pelo labirinto
+    def levar_golpe(self, dano):
+        #dano de inimigo: só vale se não estiver no tempo de proteção
+        agora = pygame.time.get_ticks()
+        if agora < self.invulneravel_ate:
+            return False
+        self.receber_dano(dano)
+        self.invulneravel_ate = agora + self.tempo_invulneravel
+        return True
 
+    def restaurar_vida(self):
+        self.vida_atual = self.vida_maxima
+        self.invulneravel_ate = 0
 
 class Coletavel():
     def __init__(self, nome, fase, coluna, linha, tamanho_do_mapa, caminho_imagem=None):
@@ -29,7 +48,7 @@ class Coletavel():
         #Posição do coletavel
         x = coluna * tamanho_do_mapa
         y = linha * tamanho_do_mapa
-        
+
         # guarda o canto superior esquerdo da casa, é onde a imagem vai ser desenhada
         self.pos = (x, y)
 
@@ -49,268 +68,278 @@ class Coletavel():
                 tela.blit(self.imagem, self.pos) # desenha a imagem na casa do coletável
 
 class Inimigo():
-    def __init__(self, coluna, linha, tamanho, posicaox, posicaoy, velocidade, lado, imagem_normal, imagem_alerta, imagem_perseguindo, inicio_patrulha, fim_patrulha):
-        # Imagens dos três estados
-        normal = pygame.image.load(imagem_normal).convert_alpha()
-        alerta = pygame.image.load(imagem_alerta).convert_alpha()
-        perseguindo = pygame.image.load(imagem_perseguindo).convert_alpha()
+    def __init__(self, rota, tamanho, tamanho_sprite, velocidade, lado, imagem_normal, imagem_alerta, imagem_perseguindo,
+                 imagem_pulando, imagem_pulando_perseguindo):
+        medida = (tamanho_sprite, tamanho_sprite)
+        # Imagens dos três estados e dos pulos
+        self.imagens = {}
+        for nome, caminho in (("patrulhando", imagem_normal), ("alerta", imagem_alerta), ("perseguindo", imagem_perseguindo),
+                              ("pulando", imagem_pulando), ("pulando_perseguindo", imagem_pulando_perseguindo)):
+            imagem = pygame.image.load(caminho).convert_alpha()
+            self.imagens[nome] = pygame.transform.scale(imagem, medida)
 
-        self.imagens = {
-            "patrulhando": pygame.transform.scale(normal, (posicaox, posicaoy)),
-            "alerta": pygame.transform.scale(alerta, (posicaox, posicaoy)),
-            "perseguindo": pygame.transform.scale(perseguindo, (posicaox, posicaoy))}
-        
-        x = coluna * tamanho
-        y = linha * tamanho
-        self.rect = pygame.Rect(x + 5, y + 5, posicaox, posicaoy)
-
+        self.rota = rota #Onde ele vai rondar
         self.tamanho = tamanho
-        self.velocidade = velocidade
-        self.velocidade_perseguindo = 2.0
         self.lado = lado
+        self.rect = pygame.Rect((0, 0), medida)
 
-        self.estado = "patrulhando"
-        self.imagem = self.imagens[self.estado]
+        self.velocidade = velocidade
+        self.velocidade_perseguindo = 3.0
 
-        # Dano
-        self.dano = 5
-        self.ultimo_dano = 0
-        self.tempo_entre_danos = 1000
+        self.dano = 20
 
-        # Patrulha
-        self.inicio_patrulha = inicio_patrulha * tamanho + tamanho // 2
-        self.fim_patrulha = fim_patrulha * tamanho + tamanho // 2
-
-        if self.rect.centerx < self.fim_patrulha:
-            self.direcao = 1
-        else:
-            self.direcao = -1
+        #Pulo
+        self.altura_maxima_pulo = 18  # quantos pixels ele sobe no ponto mais alto
 
         #Visão e comportamento
-        self.alcance_visao = tamanho * 5
-        self.angulo_visao = 35  # metade dos 70 graus
-        self.tempo_alerta = 600
-        self.tempo_busca = 2500
+        self.alcance_visao = tamanho * 5        # patrulha olhando só para frente
+        self.alcance_perseguindo = tamanho * 7  # persegue vc para todos os lados
+        self.alcance_perto = tamanho * 1.5      # percebe por estar muito perto
+        self.angulo_visao = 45                  # é a visão de patrulha em graus
+        self.tempo_alerta = 200                 # entra em alerta
+        self.tempo_memoria = 1000               # continua sabendo onde vc está depois de te perder
+        self.tempo_busca = 4000                 # tempo sem te ver até desistir
+
+        self.reiniciar()
+
+    def reiniciar(self):
+        # volta ao começo da sua rota inicial
+        self.casa = self.rota[0]   # casa de onde está saindo
+        self.proxima = None        # casa vizinha para onde está indo
+        self.x, self.y = self.centro_da_casa(self.casa)
+        self.rect.center = (round(self.x), round(self.y))
+        self.indice_rota = 1 % len(self.rota)
+
+        self.altura_pulo = 0            # 0 = no chão
+        self.virado_esquerda = False    # as imagens originais olham para a direita
+
+        coluna, linha = self.rota[self.indice_rota]
+        self.olhar_para(coluna - self.casa[0], linha - self.casa[1])
 
         self.inicio_alerta = 0
-        self.inicio_busca = 0
-        self.ultimo_local_jogador = None
-
-        #Controle do caminho durante a perseguição
-        self.caminho = []
-        self.ultima_busca = 0
-        self.intervalo_busca = 200
+        self.visto_em = 0
+        self.destino = None        # última casa onde o jogador foi percebido
+        self.casa_anterior = None  # usada na busca, para não ficar indo e voltando
+        self.mudar_estado("patrulhando")
 
     def mudar_estado(self, novo_estado):
         self.estado = novo_estado
         self.imagem = self.imagens[novo_estado]
 
-    def patrulhar(self):
-        self.rect.x += round(self.velocidade * self.direcao)
+    def centro_da_casa(self, casa):
+        meio = self.tamanho // 2
+        return casa[0] * self.tamanho + meio, casa[1] * self.tamanho + meio
 
-        if self.rect.centerx >= self.fim_patrulha:
-            self.rect.centerx = self.fim_patrulha
-            self.direcao = -1
-        elif self.rect.centerx <= self.inicio_patrulha:
-            self.rect.centerx = self.inicio_patrulha
-            self.direcao = 1
+    def casa_do_ponto(self, ponto):
+        return ponto[0] // self.tamanho, ponto[1] // self.tamanho
 
+    def olhar_para(self, dx, dy):
+        distancia = math.hypot(dx, dy)
+        if distancia > 0:
+            self.direcao = (dx / distancia, dy / distancia)
+        # só vira o desenho quando há movimento para os lados
+        if dx != 0:
+            self.virado_esquerda = dx < 0
+
+    # Visão
     def linha_de_visao_livre(self, personagem, paredes):
-        inicio_x, inicio_y = self.rect.center
-        fim_x, fim_y = personagem.rect.center
-
-        distancia = math.hypot(fim_x - inicio_x, fim_y - inicio_y)
-        passos = max(1, int(distancia / 4))
-
-        for i in range(1, passos):
-            x = inicio_x + (fim_x - inicio_x) * i / passos
-            y = inicio_y + (fim_y - inicio_y) * i / passos
-
-            for parede in paredes:
-                if parede.collidepoint(x, y):
-                    return False
-
+        # clipline devolve algo (verdadeiro) se a linha cruza o retângulo
+        for parede in paredes:
+            if parede.clipline(self.rect.center, personagem.rect.center):
+                return False
         return True
+
     def jogador_visivel(self, personagem, paredes):
         dx = personagem.rect.centerx - self.rect.centerx
         dy = personagem.rect.centery - self.rect.centery
-
         distancia = math.hypot(dx, dy)
 
-        # Verifica se o jogador está dentro do alcance
-        if distancia > self.alcance_visao or distancia == 0:
+        atento = self.estado != "patrulhando"
+        alcance = self.alcance_perseguindo if atento else self.alcance_visao
+        if distancia > alcance:
             return False
 
-        # Verifica se o jogador está à frente do guarda
-        produto = (dx * self.direcao) / distancia
-        limite = math.cos(math.radians(self.angulo_visao))
+        # patrulhando e longe: o jogador precisa estar dentro do campo de visão na frente
+        if not atento and distancia > self.alcance_perto:
+            produto = (dx * self.direcao[0] + dy * self.direcao[1]) / distancia
+            if produto < math.cos(math.radians(self.angulo_visao)):
+                return False
 
-        if produto < limite:
-            return False
+        return self.linha_de_visao_livre(personagem, paredes)
 
-        # Verifica se alguma parede bloqueia a visão
-        if not self.linha_de_visao_livre(personagem, paredes):
-            return False
+    # caminho
+    def vizinhos(self, casa, mapa, meio_mapa):
+        x, y = casa
+        for vx, vy in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if vy < 0 or vy >= len(mapa) or vx < 0 or vx >= len(mapa[vy]):
+                continue
+            if mapa[vy][vx] == "#":
+                continue
+            if self.lado == "esquerda" and vx >= meio_mapa:
+                continue
+            if self.lado == "direita" and vx < meio_mapa:
+                continue
+            yield (vx, vy)
 
-        return True
-    def buscar_caminho(self, destino, mapa, meio_mapa):
-        inicio = (
-            self.rect.centerx // self.tamanho,
-            self.rect.centery // self.tamanho
-        )
-
-        destino = (
-            destino[0] // self.tamanho,
-            destino[1] // self.tamanho
-        )
-
-        fila = [inicio]
+    def buscar_caminho(self, inicio, destino, mapa, meio_mapa):
+        # vai até a casa alcançável mais próxima dele
+        fila = deque([inicio])
         anteriores = {inicio: None}
+        melhor = inicio
+        menor = abs(inicio[0] - destino[0]) + abs(inicio[1] - destino[1])
 
         while fila:
-            atual = fila.pop(0)
-
+            atual = fila.popleft()
+            falta = abs(atual[0] - destino[0]) + abs(atual[1] - destino[1])
+            if falta < menor:
+                melhor, menor = atual, falta
             if atual == destino:
                 break
-
-            x, y = atual
-
-            vizinhos = [
-                (x + 1, y),
-                (x - 1, y),
-                (x, y + 1),
-                (x, y - 1)
-            ]
-
-            for vx, vy in vizinhos:
-                if vy < 0 or vy >= len(mapa):
-                    continue
-                if vx < 0 or vx >= len(mapa[vy]):
-                    continue
-                if mapa[vy][vx] == "#":
-                    continue
-                if self.lado == "esquerda" and vx >= meio_mapa:
-                    continue
-                if self.lado == "direita" and vx < meio_mapa:
-                    continue
-
-                vizinho = (vx, vy)
-
+            for vizinho in self.vizinhos(atual, mapa, meio_mapa):
                 if vizinho not in anteriores:
                     anteriores[vizinho] = atual
                     fila.append(vizinho)
 
-        if destino not in anteriores:
-            self.caminho = []
-            return
-
         caminho = []
-        atual = destino
-
+        atual = melhor
         while atual is not None:
             caminho.append(atual)
             atual = anteriores[atual]
-
         caminho.reverse()
-        self.caminho = caminho
+        return caminho
 
-    def mover_perseguindo(self, paredes, tela):
-        if len(self.caminho) < 2:
-            return
-
-        proxima_casa = self.caminho[1]
-        destino_x = proxima_casa[0] * self.tamanho + self.tamanho // 2
-        destino_y = proxima_casa[1] * self.tamanho + self.tamanho // 2
-
-        dx = destino_x - self.rect.centerx
-        dy = destino_y - self.rect.centery
-
+    #movimento 
+    def dar_passo(self, velocidade):
+        # anda em direção a casa vizinha escolhida
+        alvo_x, alvo_y = self.centro_da_casa(self.proxima)
+        dx, dy = alvo_x - self.x, alvo_y - self.y
         distancia = math.hypot(dx, dy)
+        self.olhar_para(dx, dy)
 
-        if distancia == 0:
-            return
-        movimento_x = round(dx / distancia * self.velocidade_perseguindo)
-        movimento_y = round(dy / distancia * self.velocidade_perseguindo)
-        if movimento_x == 0 and dx != 0:
-            movimento_x = 1 if dx > 0 else -1
-        if movimento_y == 0 and dy != 0:
-            movimento_y = 1 if dy > 0 else -1
-        if dx > 0:
-            self.direcao = 1
-        elif dx < 0:
-            self.direcao = -1
+        if distancia <= velocidade:  # chegou
+            self.x, self.y = alvo_x, alvo_y
+            self.casa_anterior = self.casa
+            self.casa = self.proxima
+            self.proxima = None
+        else:
+            self.x += dx / distancia * velocidade
+            self.y += dy / distancia * velocidade
+        self.rect.center = (round(self.x), round(self.y))
 
-        self.rect.x += movimento_x
+    def mover_para(self, destino, velocidade, mapa, meio_mapa):
+        # devolve False se já está o mais perto possível do destino
+        if self.proxima is None:
+            caminho = self.buscar_caminho(self.casa, destino, mapa, meio_mapa)
+            if len(caminho) < 2:
+                return False
+            self.proxima = caminho[1]
+        else:
+            # está entre duas casas: se o destino ficou para trás, dá meia-volta na hora
+            caminho = self.buscar_caminho(self.proxima, destino, mapa, meio_mapa)
+            if len(caminho) > 1 and caminho[1] == self.casa:
+                self.casa, self.proxima = self.proxima, self.casa
+        self.dar_passo(velocidade)
+        return True
 
-        for parede in paredes:
-            if self.rect.colliderect(parede):
-                if movimento_x > 0:
-                    self.rect.right = parede.left
-                elif movimento_x < 0:
-                    self.rect.left = parede.right
+    def patrulhar(self, mapa, meio_mapa):
+        if self.proxima is None and self.casa == self.rota[self.indice_rota]:
+            self.indice_rota = (self.indice_rota + 1) % len(self.rota)
+        self.mover_para(self.rota[self.indice_rota], self.velocidade, mapa, meio_mapa)
 
-        self.rect.y += movimento_y
+    def procurar(self, mapa, meio_mapa):
+        # chegou onde viu o jogador pela última vez e continua explorando os corredores
+        if self.proxima is None:
+            opcoes = list(self.vizinhos(self.casa, mapa, meio_mapa))
+            if len(opcoes) > 1 and self.casa_anterior in opcoes:
+                opcoes.remove(self.casa_anterior)
+            if not opcoes:
+                return
+            self.proxima = random.choice(opcoes)
+        self.dar_passo(self.velocidade_perseguindo)
 
-        for parede in paredes:
-            if self.rect.colliderect(parede):
-                if movimento_y > 0:
-                    self.rect.bottom = parede.top
-                elif movimento_y < 0:
-                    self.rect.top = parede.bottom
+    def voltar_para_rota(self, mapa, meio_mapa):
+        #escolhe o ponto da rota com o caminho mais curto a partir de onde está
+        inicio = self.proxima or self.casa
+        distancias = [len(self.buscar_caminho(inicio, ponto, mapa, meio_mapa)) for ponto in self.rota]
+        self.indice_rota = distancias.index(min(distancias))
+        self.mudar_estado("patrulhando")
 
-        self.rect.clamp_ip(tela.get_rect())
+    # pulo
+    def atualizar_pulo(self, armadilhas):
+        # a altura depende de quão perto o dinossauro está do centro de uma armadilha:
+        # a uma casa de distância = 0 (chão); bem em cima = altura máxima
+        self.altura_pulo = 0
+        for armadilha in armadilhas:
+            distancia = math.hypot(self.x - armadilha.centerx, self.y - armadilha.centery)
+            if distancia < self.tamanho:
+                proporcao = distancia / self.tamanho
+                self.altura_pulo = round(self.altura_maxima_pulo * (1 - proporcao ** 2))
+                break
 
-    def atualizar(self, personagem, paredes, mapa, meio_mapa, tela):
+    #  comportamento 
+    def atualizar(self, personagem, paredes, mapa, meio_mapa, armadilhas):
         agora = pygame.time.get_ticks()
         visivel = self.jogador_visivel(personagem, paredes)
+        encostou = self.rect.colliderect(personagem.rect.inflate(4, 4))
+        casa_jogador = self.casa_do_ponto(personagem.rect.center)
+
+        if visivel or encostou:
+            self.visto_em = agora
+            self.destino = casa_jogador
 
         # Estado 1: patrulhando
         if self.estado == "patrulhando":
-            if visivel:
+            if encostou:
+                self.mudar_estado("perseguindo")
+            elif visivel:
                 self.mudar_estado("alerta")
                 self.inicio_alerta = agora
-                self.ultimo_local_jogador = personagem.rect.center
             else:
-                self.patrulhar()
+                self.patrulhar(mapa, meio_mapa)
 
         # Estado 2: alerta
         elif self.estado == "alerta":
-            if visivel:
-                self.ultimo_local_jogador = personagem.rect.center
-
-                if agora - self.inicio_alerta >= self.tempo_alerta:
-                    self.mudar_estado("perseguindo")
-                    self.inicio_busca = 0
-                    self.ultima_busca = 0
-            else:
-                # Se perder o jogador durante o alerta, volta à patrulha
-                self.mudar_estado("patrulhando")
+            self.olhar_para(personagem.rect.centerx - self.x, personagem.rect.centery - self.y)
+            if encostou or agora - self.inicio_alerta >= self.tempo_alerta:
+                self.mudar_estado("perseguindo")
 
         # Estado 3: perseguindo
         elif self.estado == "perseguindo":
-            if visivel:
-                self.ultimo_local_jogador = personagem.rect.center
-                self.inicio_busca = 0
+            sem_ver = agora - self.visto_em
+            if sem_ver >= self.tempo_busca:
+                self.voltar_para_rota(mapa, meio_mapa)
             else:
-                if self.inicio_busca == 0:
-                    self.inicio_busca = agora
-                # Desiste depois de procurar por um tempo
-                if agora - self.inicio_busca >= self.tempo_busca:
-                    self.mudar_estado("patrulhando")
-                    self.caminho = []
-                    self.inicio_busca = 0
-                    return
-            # Atualiza o caminho periodicamente
-            if agora - self.ultima_busca >= self.intervalo_busca:
-                if self.ultimo_local_jogador is not None:
-                    self.buscar_caminho(
-                        self.ultimo_local_jogador,
-                        mapa,
-                        meio_mapa
-                    )
+                if sem_ver <= self.tempo_memoria:
+                    self.destino = casa_jogador
+                if self.destino is None:
+                    self.procurar(mapa, meio_mapa)
+                elif not self.mover_para(self.destino, self.velocidade_perseguindo, mapa, meio_mapa):
+                    if not visivel:
+                        self.destino = None  #chegou e não achou, começa a procurar
 
-                self.ultima_busca = agora
-            self.mover_perseguindo(paredes, tela)
+        self.atualizar_pulo(armadilhas)
+
+        # Dano
+        if self.rect.colliderect(personagem.rect.inflate(4, 4)):
+            personagem.levar_golpe(self.dano)
 
     def DesenharNaTela(self, tela):
-        tela.blit(self.imagem, self.rect)
+        imagem = self.imagem
+        if self.altura_pulo > 0:
+            # troca para a imagem de pulo
+            if self.estado == "patrulhando":
+                imagem = self.imagens["pulando"]
+            elif self.estado == "perseguindo":
+                imagem = self.imagens["pulando_perseguindo"]
+
+            # sombra no chão: diminui quanto mais alto o dinossauro está
+            largura = self.rect.width - self.altura_pulo
+            sombra = pygame.Surface((largura, 6), pygame.SRCALPHA)
+            pygame.draw.ellipse(sombra, (0, 0, 0, 110), sombra.get_rect())
+            tela.blit(sombra, sombra.get_rect(center=(self.rect.centerx, self.rect.bottom - 2)))
+
+        if self.virado_esquerda:
+            imagem = pygame.transform.flip(imagem, True, False)  # espelha na horizontal
+
+        # só o desenho sobe, o self.rect (colisão) continua no chão
+        tela.blit(imagem, self.rect.move(0, -self.altura_pulo))

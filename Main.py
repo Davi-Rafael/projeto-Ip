@@ -12,7 +12,6 @@ import random
 
 PASTA = os.path.dirname(os.path.abspath(__file__))  # pasta onde o main.py está
 
-
 pygame.init()
 LARGURA, ALTURA = len(MAPA[0]) * Tamanho, len(MAPA) * Tamanho  # tela do tamanho do mapa
 tela = pygame.display.set_mode((LARGURA, ALTURA)) #
@@ -44,14 +43,23 @@ lado = Tamanho - 2 * Margem
 personagem = CriarPersonagemLabirinto(os.path.join(PASTA, "imagens", "personagem.png"), lado, lado, 0, 0) #CRIAÇÃO DO PERSONAGEM
 
 meio_mapa = len(MAPA[0]) // 2
-#imagens dos guardas no labirinto (normal, alerta e perseguindo)
-imagem_guarda_normal = os.path.join(PASTA, "imagens", "guardas do labirinto", "guarda_normal.png")
-imagem_guarda_alerta = os.path.join(PASTA, "imagens", "guardas do labirinto", "guarda_alerta.png")
-imagem_guarda_perseguindo = os.path.join(PASTA, "imagens", "guardas do labirinto", "guarda_perseguindo.png")
-#Inimigos do labirinto
-inimigos = [Inimigo(10, 9, Tamanho, lado, lado, 1.0, "esquerda", imagem_guarda_normal, imagem_guarda_alerta, imagem_guarda_perseguindo, 5, 13),
-            Inimigo(28, 9, Tamanho, lado, lado, 1.0, "direita", imagem_guarda_normal, imagem_guarda_alerta, imagem_guarda_perseguindo, 27, 33),
-            Inimigo(27, 13, Tamanho, lado, lado, 1.0, "direita", imagem_guarda_normal, imagem_guarda_alerta, imagem_guarda_perseguindo, 23, 31)]
+#imagens dos dinossauros no labirinto (normal, alerta, perseguindo e os dois pulos)
+pasta_dinos = os.path.join(PASTA, "imagens", "dinossauros")
+imagens_dino = tuple(os.path.join(pasta_dinos, nome) for nome in (
+    "dino_normal.png",
+    "dino_alerta.png",
+    "dino_perseguindo.png",
+    "dino_pulando.png",
+    "dino_pulando_perseguindo.png",
+))
+
+inimigos = [
+    Inimigo([(13, 9), (5, 9)], Tamanho, lado, 1.0, "esquerda", *imagens_dino),
+    Inimigo([(33, 9), (27, 9)], Tamanho, lado, 1.0, "direita", *imagens_dino),
+    Inimigo([(31, 13), (23, 13)], Tamanho, lado, 1.0, "direita", *imagens_dino),
+    Inimigo([(9, 7), (9, 1)], Tamanho, lado, 1.0, "esquerda", *imagens_dino),
+    Inimigo([(18, 7), (22, 7), (22, 9), (18, 9)], Tamanho, lado, 1.0, "direita", *imagens_dino),
+]
 
 castelo = Castelo(LARGURA, ALTURA)  # fase 1 (castelo); precisa vir depois do set_mode
 hub = Hub(LARGURA, ALTURA)          # hub com paredes, pilares, portais animados e entradas secretas
@@ -131,6 +139,12 @@ def gema_visivel(g):
 def posicionar(casa):
     personagem.rect.topleft = (casa[0] * Tamanho + Margem, casa[1] * Tamanho + Margem)
 
+def reiniciar_labirinto():
+    # vida cheia, jogador no começo e dinossauros de volta a patrulha
+    posicionar(inicio)
+    personagem.restaurar_vida()
+    for inimigo in inimigos:
+        inimigo.reiniciar()
 
 def mover(rect,dx,dy, obstaculos, limite=None): #####função para mover (limite: área onde o retângulo pode ficar)
     rect.x += dx   ####quando o retângulo andar o X vai ser = a dx
@@ -141,7 +155,6 @@ def mover(rect,dx,dy, obstaculos, limite=None): #####função para mover (limite
             if dx < 0: ## se dx for menor que zero, significa que ta andando pra esquerda
                 rect.left = p.right # dai a esquerda do retangulo vira a esquerda da parede
 
-
     rect.y += dy ###################### a mesma coisa que rect.x só que serve pro eixo Y
     for p in obstaculos:
         if rect.colliderect(p):
@@ -149,7 +162,6 @@ def mover(rect,dx,dy, obstaculos, limite=None): #####função para mover (limite
                 rect.bottom = p.top
             if dy < 0:
                 rect.top = p.bottom
-    
 
     rect.clamp_ip(limite if limite else tela.get_rect())  # não deixa sair da tela (ou do mundo, no castelo)
 
@@ -161,6 +173,14 @@ def hud():
     # contadores no canto da tela
     escrever(f"Coletáveis: {coletaveis_pegos}/{total_coletaveis}", fonte_inventario, cores["Branco"], (150, 25))
     escrever(f"Gemas: {gemas_pegas}/{total_gemas}", fonte_inventario, cores["Branco"], (150, 50))
+
+def barra_de_vida():
+    fundo = pygame.Rect(LARGURA - 200 - 20, 11, 200, 18)
+    cheia = fundo.copy()
+    cheia.width = fundo.width * personagem.vida_atual // personagem.vida_maxima
+    pygame.draw.rect(tela, cores["Preto"], fundo)
+    pygame.draw.rect(tela, cores["Vermelho"], cheia)
+    pygame.draw.rect(tela, cores["Branco"], fundo, 2)
 
 def carregar(nome):
     img = pygame.image.load(os.path.join(PASTA, "imagens", nome)).convert_alpha()
@@ -205,6 +225,8 @@ while rodando:
                         sala.parar()
                         posicionar(volta_hub)
                     else:
+                        if estado == "labirinto":
+                            personagem.restaurar_vida()
                         posicionar(INICIO_HUB)
                     estado = "hub"
                 else:
@@ -219,7 +241,7 @@ while rodando:
         TaPodendoCorrer = coletaveis["Coletavel_2"].coletado
 
         if TaPodendoCorrer:
-        
+
             if teclas[pygame.K_LSHIFT] and teclas[pygame.K_RIGHT] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_d]:
                 dx = ((teclas[pygame.K_RIGHT] or teclas[pygame.K_d]) - (teclas[pygame.K_LEFT] or teclas[pygame.K_a])) * Velocidade * 2
             if teclas[pygame.K_LSHIFT] and teclas[pygame.K_LEFT] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_a]:
@@ -229,7 +251,6 @@ while rodando:
             if teclas[pygame.K_LSHIFT] and teclas[pygame.K_UP] or teclas[pygame.K_LSHIFT] and teclas[pygame.K_w]:
                 dy = ((teclas[pygame.K_DOWN] or teclas[pygame.K_s] ) - (teclas[pygame.K_UP] or teclas[pygame.K_w])) * Velocidade * 2
 
-            
         if estado == "hub":
             bloqueados = [area for nome, area, liberado, destino in portais if not liberado]
             mover(personagem.rect, dx, dy, bloqueados + hub.paredes)  # portais travados + paredes e pilares do hub
@@ -241,7 +262,7 @@ while rodando:
                     elif estado == "futuro":
                         futuro.entrar(personagem)
                     else:
-                        posicionar(inicio)
+                        reiniciar_labirinto()
                     break
             segredo = hub.segredo_em(personagem.rect) if estado == "hub" else None
             if segredo:  # entrou numa parede rachada
@@ -264,7 +285,12 @@ while rodando:
             mover(personagem.rect, dx, dy, paredes) #chama a função de move
 
             for inimigo in inimigos:
-                    inimigo.atualizar(personagem, paredes, MAPA, meio_mapa, tela)
+                inimigo.atualizar(personagem, paredes, MAPA, meio_mapa, armadilha)
+
+            if personagem.vida_atual <= 0:
+                reiniciar_labirinto()
+                MensagemAoColetarItemLabirinto = "Os dinossauros te pegaram! Tente de novo."
+                MensagemTempo = pygame.time.get_ticks() + 3000
 
             for coletavel in coletaveis.values():
                 if coletavel.fase == estado:#Vai ver se o coletavel é da fase que ele está
@@ -275,9 +301,12 @@ while rodando:
             for a in armadilha:
                 if a.collidepoint(personagem.rect.center):
                     posicionar(inicio)
-                    
+                    for inimigo in inimigos:
+                        inimigo.reiniciar()  # senão o dinossauro te seguiria até o começo
+
             if saida.collidepoint(personagem.rect.center):
                 estado = "hub"
+                personagem.restaurar_vida()
                 posicionar(INICIO_HUB)
                 liberar("futuro")
                 fechar_fenda("labirinto")
@@ -327,7 +356,7 @@ while rodando:
                         tela.blit(img_parede, posica) # desenha uma das 3 imagens de parede (pedregulho)
 
                         livre_embaixo = y + 1 < len(MAPA) and x < len(MAPA[y + 1]) and MAPA[y + 1][x] != "#" # vê se tem chão embaixo dessa parede
-                        
+
                         if livre_embaixo and rnd.random() < 0.10: ### 10% de chance de ter tocha
                             tela.blit(img_tocha, posica)
 
@@ -344,10 +373,12 @@ while rodando:
             for g in gemas:
                 if g.fase == "labirinto":
                     g.desenhar_camera(tela, 0, 0, t)
-            hud()
-            
+
             for inimigo in inimigos:
                 inimigo.DesenharNaTela(tela)
+
+            hud()
+            barra_de_vida()
 
         elif estado == "castelo":
             castelo.desenhar(tela, personagem)  # o castelo desenha o jogador com a câmera
