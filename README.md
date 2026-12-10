@@ -10,6 +10,39 @@
 ## Descrição Geral do Projeto
 A ideia do projeto é ser um jogo estilo retrô 2D, que é composto de um total de 3 partes. Ele foi feito utilizando, principalmente, a biblioteca do Pygame, sendo contextualizado em uma ruptura temporal, onde o jogador se encontra tendo que ajustar eventos através do tempo para corrigir as instabilidades temporais.
 
+## Como rodar
+Requisito: Python3 e git.
+### 1. Baixe o projeto
+``` bash
+git clone https://github.com/Davi-Rafael/projeto-Ip.git
+cd projeto-Ip
+```
+
+### 2. Crie um ambiente virtual (Opcional, porém recomendado)
+``` bash
+python -m venv venv
+```
+
+### 3. Inicializar o ambiente virtual
+#### Windows:
+``` bash
+.\venv\Scripts\activate
+```
+#### Linux:
+``` bash
+source venv/bin/activate
+```
+
+### 4. Instale as dependências
+``` bash
+pip install -r requirements.txt
+```
+
+### 5. Rode o jogo
+``` bash
+python Main.py
+```
+
 ## Arquitetura do projeto
 
 O código foi organizado da seguinte forma:
