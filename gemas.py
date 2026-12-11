@@ -1,3 +1,4 @@
+from Constantes import cores
 import math
 import pygame
 from Classes import Coletavel
@@ -5,6 +6,7 @@ from Classes import Coletavel
 
 class Gema(Coletavel):
     """Cristal opcional. Usa a mesma colisão do Coletavel; só muda o desenho (com câmera)."""
+
     def __init__(self, fase, coluna, linha, tamanho_do_mapa):
         super().__init__("Gema", fase, coluna, linha, tamanho_do_mapa)
         self.coluna = coluna
@@ -17,5 +19,5 @@ class Gema(Coletavel):
         x = self.rect.centerx - cx
         y = self.rect.centery - cy + math.sin(t * 3) * 3
         pontos = [(x, y - 14), (x + 10, y), (x, y + 14), (x - 10, y)]
-        pygame.draw.polygon(tela, (120, 240, 255), pontos)
-        pygame.draw.polygon(tela, (255, 255, 255), pontos, 2)
+        pygame.draw.polygon(tela, cores["Ciano Cristal"], pontos)
+        pygame.draw.polygon(tela, cores["Branco"], pontos, 2)
