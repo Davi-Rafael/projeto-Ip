@@ -8,7 +8,18 @@
 - Erick Unkelbach <eus@cin.ufpe.br>
 
 ## Descrição Geral do Projeto
-A ideia do projeto é ser um jogo estilo retrô 2D, que é composto de um total de 3 partes. Ele foi feito utilizando, principalmente, a biblioteca do Pygame, sendo contextualizado em uma ruptura temporal, onde o jogador se encontra tendo que ajustar eventos através do tempo para corrigir as instabilidades temporais.
+
+O TimeStreaks é um jogo de aventura 2D com estética retrô, desenvolvido em Python utilizando principalmente a biblioteca Pygame. O jogo é contextualizado em uma ruptura temporal, na qual o jogador precisa explorar diferentes períodos históricos e corrigir instabilidades nas linhas do tempo.
+
+A partir de uma área central (Hub), o jogador pode acessar três fases principais em qualquer ordem, cada uma com uma temática e mecânicas distintas:
+
+- Castelo medieval: exploração, resolução de enigmas, interação com NPCs.
+- Labirinto pré-histórico: stealth, coleta de itens e desvio de inimigos e armadilhas.
+- Arena Futuristica: combate no estilo bullet hell, envolvendo desvio de projéteis e devolução de ataques ao chefe.
+
+Após a conclusão das fases principais, o jogador pode acessar o Nexus, uma área que reúne elementos das diferentes linhas temporais em um desafio final.
+
+O jogo também possui salas secretas, gemas colecionáveis e habilidades desbloqueáveis.
 
 ## Como rodar
 Requisito: Python3 e git.
@@ -45,17 +56,24 @@ python Main.py
 
 ## Arquitetura do projeto
 
-O código foi organizado da seguinte forma:
+O projeto foi organizado de maneira modular da seguinte forma
 
-- Main -> Looping principal com HUD, inventário e troca de cenários
-- Constantes -> Portais, cores, posições, FPS, tamanhos e a velocidade
-- Classes -> Criação do personagem no labirinto e da classe dos coletáveis
-- gemas -> A criação das gemas como coletáveis
-- castelo -> A fase 1 com os NPCs, chave e senha
-- hub -> A área de transição de cenários(linhas temporais)
-- futuro -> A fase 3 com o boss em formato bullet hell
-- segredos -> Sala secreta
-- imagens/ -> Pasta com sprites, tiles, áudio e imagens das cenas do jogo
+
+| `Main.py` | Loop principal, gerenciamento de eventos, HUD, inventário, progressão e transição entre cenários. |
+| `Constantes.py` | Configurações gerais, mapas, dimensões, cores, velocidades e FPS. |
+| `Classes.py` | Definição das classes utilizadas na representação do personagem e dos objetos do jogo. |
+| `gemas.py` | Criação e gerenciamento das gemas colecionáveis. |
+| `castelo.py` | Fase medieval, NPCs, enigmas, chaves e desafios de memória. |
+| `hub.py` | Área central responsável pela conexão entre as linhas temporais. |
+| `futuro.py` | Fase futurista, movimentação do chefe, projéteis e mecânicas de combate. |
+| `segredos.py` | Gerenciamento das salas secretas e suas interações. |
+| `nexus.py` | Batalha final, padrões de ataque e desafios que combinam elementos das fases anteriores. |
+| `imagens/` | Recursos gráficos e audiovisuais utilizados pelo jogo. |
+| `requirements.txt` | Dependências necessárias para a execução do projeto. |
+
+A orientação a objetos foi utilizada para representar as diferentes entidades e fases do jogo, permitindo que cada objeto possua seus próprios atributos e métodos.
+
+O arquivo principal é responsável por integrar esses módulos, controlar o estado atual do jogo e coordenar a execução das funcionalidades.
 
 ## Imagens
 
@@ -119,4 +137,5 @@ O maior desafio foi o uso da biblioteca Pygame, completamente nova para todos n�
 
 **Quais as lições aprendidas?**
 
-Aprendemos, principalmente, a trabalhar em equipe com o versionamento no GitHub. Entendemos o conceito de pull request e sempre analisamos e testamos o código antes de integrá-lo a Main.
+Aprendemos, principalmente, a trabalhar em equipe com o versionamento no GitHub e a importância da modularização e da orientação a objetos em projetos de maior dimensão. A separação das funcionalidades em diferentes arquivos permitiu que os integrantes trabalhassem simultaneamente em partes distintas do jogo.. Entendemos o conceito de pull request e sempre analisamos e testamos o código antes de integrá-lo a Main, uma vez que alterações em uma parte do sistema poderiam afetar outras mecânicas do jogo..
+

@@ -6,9 +6,9 @@ from Constantes import cores, Tamanho, Fps, Velocidade, Margem, MAPA, SAIDA, INI
 
 # (nome, coluna, linha, liberado, destino)
 PORTAIS = [
-    ("Castelo", 8, 4, True, "castelo"),
-    ("Labirinto", 18, 4, True, "labirinto"),   # libera ao concluir o castelo
-    ("Futuro", 28, 4, True, "futuro"),         # libera ao concluir o labirinto
+    ("Idade media", 18, 4, True, "castelo"),
+    ("Pré-história", 8, 4, True, "labirinto"),   # 
+    ("Futuro", 28, 4, True, "futuro"),         # 
     ("Nexus", 18, 10, False, "nexus"),
 ]
 
@@ -897,7 +897,8 @@ while rodando:
         if inventario_aberto:
             desenhar_inventario()
     if pygame.time.get_ticks() < MensagemTempo:
-        escrever(MensagemAoColetarItemLabirinto, fonte_inventario, cores["Amarelo"], (LARGURA // 2, ALTURA - 40))
+        altura_mensagem = ALTURA - 85 if estado == "futuro" else ALTURA - 40
+        escrever(MensagemAoColetarItemLabirinto, fonte_inventario, cores["Amarelo"], (LARGURA // 2, altura_mensagem))
     apresentar_tela()
     relogio.tick(Fps) #seta o fps do game
 pygame.quit() #### quando acabar o while, ele fecha o pygame
