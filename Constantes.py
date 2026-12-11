@@ -165,7 +165,7 @@ MAPA_CASTELO = [
 
 # local dos npcs no castelo
 NPCS_CASTELO = [
-    ("Guarda do jardim", 26, 6),
+    ("Guarda do jardim", 25, 6),
     ("Guarda do quarto", 10, 14),
     ("Guarda da cozinha", 43, 23),
     ("Guarda da familia real", 44, 7),
@@ -173,7 +173,7 @@ NPCS_CASTELO = [
 ]
 
 # localização do papel com a senha no castelo
-PAPEL_SENHA = (27, 7)
+PAPEL_SENHA = (26, 7)
 
 Tamanho = 40
 Fps = 60
