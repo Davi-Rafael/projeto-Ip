@@ -126,12 +126,12 @@ O arquivo principal é responsável por integrar esses módulos, controlar o est
 
 **Qual foi o maior erro cometido durante o projeto? Como lidamos com ele?**
 
-O maior erro cometido durante o projeto foi a demora na divisão geral de quem ficaria responsável por qual parte. Isso atrasou muito o andamento geral do projeto. Perto da ultima semana, após as outras disciplinas terem terminado, conseguimos organizar melhor e o projeto avançou com fluidez.
+- O maior erro cometido durante o projeto foi a demora na divisão geral de quem ficaria responsável por qual parte. Isso atrasou muito o andamento geral do projeto. Perto da ultima semana, após as outras disciplinas terem terminado, conseguimos organizar melhor e o projeto avançou com fluidez.
 
 **Qual foi o maior desafio enfrentado durante o projeto? Como lidamos com ele?**
 
-O maior desafio foi o uso da biblioteca Pygame, completamente nova para todos nós. Mas é importante pontuar o uso do GitHub e versionamentos com Git. Para solucionar esse déficit, no inicio do projeto, ao invés de começar diretamente a tentar pôr as ideias em prática, nós tiramos um tempo para se habituar as ferramentas que seriam utilizadas.
+- O maior desafio foi o uso da biblioteca Pygame, completamente nova para todos nós. Mas é importante pontuar o uso do GitHub e versionamentos com Git. Para solucionar esse déficit, no inicio do projeto, ao invés de começar diretamente a tentar pôr as ideias em prática, nós tiramos um tempo para se habituar as ferramentas que seriam utilizadas.
 
 **Quais as lições aprendidas?**
 
-Aprendemos, principalmente, a trabalhar em equipe com o versionamento no GitHub e a importância da modularização e da orientação a objetos em projetos de maior dimensão. A separação das funcionalidades em diferentes arquivos permitiu que os integrantes trabalhassem simultaneamente em partes distintas do jogo.. Entendemos o conceito de pull request e sempre analisamos e testamos o código antes de integrá-lo a Main, uma vez que alterações em uma parte do sistema poderiam afetar outras mecânicas do jogo..
+- Aprendemos, principalmente, a trabalhar em equipe com o versionamento no GitHub e a importância da modularização e da orientação a objetos em projetos de maior dimensão. A separação das funcionalidades em diferentes arquivos permitiu que os integrantes trabalhassem simultaneamente em partes distintas do jogo.. Entendemos o conceito de pull request e sempre analisamos e testamos o código antes de integrá-lo a Main, uma vez que alterações em uma parte do sistema poderiam afetar outras mecânicas do jogo..
