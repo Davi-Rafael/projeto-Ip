@@ -58,7 +58,8 @@ python Main.py
 
 O projeto foi organizado de maneira modular da seguinte forma
 
-
+| Arquivo | Função |
+|---|---|
 | `Main.py` | Loop principal, gerenciamento de eventos, HUD, inventário, progressão e transição entre cenários. |
 | `Constantes.py` | Configurações gerais, mapas, dimensões, cores, velocidades e FPS. |
 | `Classes.py` | Definição das classes utilizadas na representação do personagem e dos objetos do jogo. |
