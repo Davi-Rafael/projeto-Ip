@@ -1,3 +1,4 @@
+from Constantes import cores
 import math
 import random
 import pygame
@@ -5,7 +6,7 @@ import pygame
 MUNDO_L, MUNDO_A = 1900, 1200   # arena maior que a janela: a câmera segue o jogador
 ACERTOS = 5                     # vezes que é preciso devolver o tiro ao boss
 VIDA = 3
-VEL_TIRO = 10                   # px por quadro do tiro devolvido (HOMING)
+VEL_TIRO = 10                   # px por quadro do tiro devolvido (homing)
 
 
 class Futuro:
@@ -15,8 +16,8 @@ class Futuro:
     def __init__(self, largura_janela, altura_janela):
         self.janela = pygame.Rect(0, 0, largura_janela, altura_janela)
         self.mundo = pygame.Rect(0, 0, MUNDO_L, MUNDO_A)
-        self.fonte = pygame.font.SysFont("arial", 22, bold=True)
-        self.fonte_pequena = pygame.font.SysFont("arial", 18, bold=True)
+        self.fonte = pygame.font.SysFont("arial", 22, bold = True)
+        self.fonte_pequena = pygame.font.SysFont("arial", 18, bold = True)
         self.jogador = None
         self.concluido = False
         self._zerar()
@@ -128,7 +129,7 @@ class Futuro:
             if not self.segurando and (o[0] - px) ** 2 + (o[1] - py) ** 2 < 30 ** 2:
                 self.orbes.remove(o)
                 self.segurando = True
-        for q in list(self.tiros):                  # tiro HOMING: sempre vira na direção do boss
+        for q in list(self.tiros):                  # tiro homing: sempre vira na direção do boss
             a = math.atan2(self.boss[1] - q[1], self.boss[0] - q[0])
             q[0] += math.cos(a) * VEL_TIRO
             q[1] += math.sin(a) * VEL_TIRO
@@ -149,61 +150,61 @@ class Futuro:
 
     def _texto(self, tela, txt, fonte, cor, centro):
         img = fonte.render(txt, True, cor)
-        tela.blit(img, img.get_rect(center=centro))
+        tela.blit(img, img.get_rect(center = centro))
 
     def desenhar(self, tela, personagem, gemas):
         cx, cy = self.camera(personagem)
         w, h = self.janela.w, self.janela.h
-        tela.fill((8, 6, 24))
+        tela.fill(cores["Fundo Futuro"])
         for gx in range(0, MUNDO_L + 1, 100):
             if 0 <= gx - cx <= w:
-                pygame.draw.line(tela, (24, 34, 80), (gx - cx, 0), (gx - cx, h))
+                pygame.draw.line(tela, cores["Grade Futuro"], (gx - cx, 0), (gx - cx, h))
         for gy in range(0, MUNDO_A + 1, 100):
             if 0 <= gy - cy <= h:
-                pygame.draw.line(tela, (24, 34, 80), (0, gy - cy), (w, gy - cy))
-        pygame.draw.rect(tela, (0, 200, 255), (-cx, -cy, MUNDO_L, MUNDO_A), 4)
+                pygame.draw.line(tela, cores["Grade Futuro"], (0, gy - cy), (w, gy - cy))
+        pygame.draw.rect(tela, cores["Borda Futuro"], (-cx, -cy, MUNDO_L, MUNDO_A), 4)
         for g in gemas:
             g.desenhar_camera(tela, cx, cy, self.t / 60)
         for o in self.orbes:
             p = (int(o[0] - cx), int(o[1] - cy))
-            pygame.draw.circle(tela, (60, 230, 255), p, 14)
-            pygame.draw.circle(tela, (255, 255, 255), p, 14 + int(3 * math.sin(self.t / 8)), 2)
+            pygame.draw.circle(tela, cores["Orbe Futuro"], p, 14)
+            pygame.draw.circle(tela, cores["Branco"], p, 14 + int(3 * math.sin(self.t / 8)), 2)
         for b in self.balas:
             p = (int(b[0] - cx), int(b[1] - cy))
-            pygame.draw.circle(tela, (255, 70, 90), p, 7)
-            pygame.draw.circle(tela, (255, 255, 255), p, 3)
+            pygame.draw.circle(tela, cores["Bala Futuro"], p, 7)
+            pygame.draw.circle(tela, cores["Branco"], p, 3)
         for q in self.tiros:
-            pygame.draw.circle(tela, (255, 255, 120), (int(q[0] - cx), int(q[1] - cy)), 10)
+            pygame.draw.circle(tela, cores["Amarelo Vitória"], (int(q[0] - cx), int(q[1] - cy)), 10)
         bx, by = int(self.boss[0] - cx), int(self.boss[1] - cy)
-        cor = (255, 255, 255) if self.flash > 0 else (255, 60, 100)
+        cor = cores["Branco"] if self.flash > 0 else cores["Chefe Futuro"]
         for i in range(3):
             a = self.t / 60 * (1 + i * 0.5) + i * 2
             pygame.draw.circle(tela, cor, (bx + int(math.cos(a) * 62), by + int(math.sin(a) * 62)), 8)
-        pygame.draw.circle(tela, (40, 0, 20), (bx, by), 46)
+        pygame.draw.circle(tela, cores["Núcleo Futuro"], (bx, by), 46)
         pygame.draw.circle(tela, cor, (bx, by), 46, 4)
-        pygame.draw.circle(tela, (0, 255, 255), (bx, by), 12)
+        pygame.draw.circle(tela, cores["Ciano"], (bx, by), 12)
 
         r = personagem.rect
         if self.estado != "morto" and (self.invul == 0 or (self.invul // 4) % 2):
             tela.blit(personagem.imagem, (r.x - cx, r.y - cy))
-            pygame.draw.circle(tela, (255, 255, 255), (r.centerx - cx, r.centery - cy), 4)   # hitbox
+            pygame.draw.circle(tela, cores["Branco"], (r.centerx - cx, r.centery - cy), 4)   # hitbox
         if self.segurando:
-            pygame.draw.circle(tela, (60, 230, 255), (r.centerx - cx, r.top - cy - 12), 8)
+            pygame.draw.circle(tela, cores["Orbe Futuro"], (r.centerx - cx, r.top - cy - 12), 8)
 
-        # HUD
+        # hud
         for i in range(VIDA):
-            pygame.draw.circle(tela, (255, 80, 110), (w - 30 - i * 26, 28), 9, 0 if i < self.vida else 2)
-        pygame.draw.rect(tela, (60, 60, 90), (w // 2 - 160, 14, 320, 16))
-        pygame.draw.rect(tela, (80, 230, 255), (w // 2 - 160, 14, int(320 * self.acertos / ACERTOS), 16))
-        self._texto(tela, f"SUPER IA - acertos {self.acertos}/{ACERTOS}", self.fonte_pequena, (255, 255, 255), (w // 2, 46))
+            pygame.draw.circle(tela, cores["Vida Jogador"], (w - 30 - i * 26, 28), 9, 0 if i < self.vida else 2)
+        pygame.draw.rect(tela, cores["Barra Futuro Vazia"], (w // 2 - 160, 14, 320, 16))
+        pygame.draw.rect(tela, cores["Barra Futuro Cheia"], (w // 2 - 160, 14, int(320 * self.acertos / ACERTOS), 16))
+        self._texto(tela, f"SUPER IA - acertos {self.acertos}/{ACERTOS}", self.fonte_pequena, cores["Branco"], (w // 2, 46))
         if self.segurando:
-            self._texto(tela, "Orbe pronto! [E] ou [ESPAÇO] para lançar", self.fonte_pequena, (120, 240, 255), (w // 2, h - 30))
+            self._texto(tela, "Orbe pronto! [E] ou [ESPAÇO] para lançar", self.fonte_pequena, cores["Ciano Cristal"], (w // 2, h - 30))
         elif self.estado == "jogando" and self.t < 300:
-            self._texto(tela, "Desvie das balas e pegue os orbes ciano que o boss solta", self.fonte_pequena, (200, 200, 220), (w // 2, h - 30))
+            self._texto(tela, "Desvie das balas e pegue os orbes ciano que o boss solta", self.fonte_pequena, cores["Texto Futuro"], (w // 2, h - 30))
         if self.estado == "morto":
-            pygame.draw.rect(tela, (20, 20, 28), (w // 2 - 230, h // 2 - 50, 460, 100))
-            pygame.draw.rect(tela, (210, 160, 0), (w // 2 - 230, h // 2 - 50, 460, 100), 3)
-            self._texto(tela, "Você foi apagado...", self.fonte, (255, 120, 140), (w // 2, h // 2 - 14))
-            self._texto(tela, "[E] tentar de novo", self.fonte_pequena, (255, 255, 255), (w // 2, h // 2 + 24))
+            pygame.draw.rect(tela, cores["Fundo Painel"], (w // 2 - 230, h // 2 - 50, 460, 100))
+            pygame.draw.rect(tela, cores["Borda Dourada"], (w // 2 - 230, h // 2 - 50, 460, 100), 3)
+            self._texto(tela, "Você foi apagado...", self.fonte, cores["Texto Derrota"], (w // 2, h // 2 - 14))
+            self._texto(tela, "[E] tentar de novo", self.fonte_pequena, cores["Branco"], (w // 2, h // 2 + 24))
         if self.estado == "venceu":
-            self._texto(tela, "FENDA FECHADA!", self.fonte, (255, 255, 120), (w // 2, h // 2))
+            self._texto(tela, "FENDA FECHADA!", self.fonte, cores["Amarelo Vitória"], (w // 2, h // 2))
