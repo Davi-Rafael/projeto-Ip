@@ -13,8 +13,8 @@ O TimeStreaks é um jogo de aventura 2D com estética retrô, desenvolvido em Py
 
 A partir de uma área central (Hub), o jogador pode acessar três fases principais em qualquer ordem, cada uma com uma temática e mecânicas distintas:
 
-- Castelo medieval: exploração, resolução de enigmas, interação com NPCs.
 - Labirinto pré-histórico: stealth, coleta de itens e desvio de inimigos e armadilhas.
+- Castelo medieval: exploração, resolução de enigmas, interação com NPCs.
 - Arena Futuristica: combate no estilo bullet hell, envolvendo desvio de projéteis e devolução de ataques ao chefe.
 
 Após a conclusão das fases principais, o jogador pode acessar o Nexus, uma área que reúne elementos das diferentes linhas temporais em um desafio final.
@@ -93,24 +93,20 @@ O arquivo principal é responsável por integrar esses módulos, controlar o est
 - Python: Linguagem utilizada na disciplina e no projeto
 - GitHub: Plataforma de versionamento Git utilizada para rastreamento e organização de versões e do progresso. Além de permitir que cada integrante atuasse em suas respectivas funções em suas branches.
 
-## Bibliotecas usadas
+## Bibliotecas externas
 
 - Pygame: Principal biblioteca usada, fornecendo os recursos necessários para gráficos e interação com o usuário
 - OpenCv: Utilizada para rodar vídeo já que o pygame não dispõe da função
-- OS: Nativa do python e permitiu a montagem do caminho dos arquivos para carregar os sprites
-- Random: Nativa do python e foi usada para gerar uma semente fixa na variação do chão e para o boss final
-- Math: Nativa do python e foi usada para os cálculos das balas do boss final
-- Time: Nativa do python e usada para sincronizar o vídeo
 
 ## Divisão do trabalho
 
 | Integrante | Contribuições |
 |---|---|
 | Leandro | Design visual e identidade do jogo |
-| Gabriel | Desenvolvimento da 2ª fase, ambientada em um Labirinto |
-| Davi | Desenvolvimento da 1ª fase, de estilo puzzle|
+| Gabriel | Desenvolvimento da 1ª fase, ambientada em um Labirinto |
+| Davi | Desenvolvimento da 2ª fase, de estilo puzzle|
 | Isaque | Sistema de coletáveis e inimigos do labirinto|
-| Erick | Desenvolvimento da 3ª fase, no estilo bullet hell e das fases secretas |
+| Erick | Desenvolvimento da 3ª fase, no estilo bullet hell, fase final e das fases secretas |
 
 ## Conceitos da disciplina que foram usados
 
@@ -138,4 +134,3 @@ O maior desafio foi o uso da biblioteca Pygame, completamente nova para todos n�
 **Quais as lições aprendidas?**
 
 Aprendemos, principalmente, a trabalhar em equipe com o versionamento no GitHub e a importância da modularização e da orientação a objetos em projetos de maior dimensão. A separação das funcionalidades em diferentes arquivos permitiu que os integrantes trabalhassem simultaneamente em partes distintas do jogo.. Entendemos o conceito de pull request e sempre analisamos e testamos o código antes de integrá-lo a Main, uma vez que alterações em uma parte do sistema poderiam afetar outras mecânicas do jogo..
-
